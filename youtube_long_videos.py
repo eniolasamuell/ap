@@ -160,20 +160,21 @@ def generate_plan(mode: str, history: dict) -> tuple[dict, dict]:
             pool = AFROBEATS_ARTISTS.copy()
         picked = random.sample(pool, 4)
         mode_prompt = (
-            "MODE: AFROBEATS TRIVIA (1:30 YOUTUBE VIDEO)\n"
+            "MODE: GUESS THE AFROBEATS ARTIST — FIRST LETTER EDITION (1:30 YOUTUBE VIDEO)\n"
             f"- Spotlight these 4 fresh artists across 4 Question/Answer rounds (Slides 2-9): {', '.join(picked)}.\n"
-            "- Slides 2 & 3 = Round 1 (Q then A), Slides 4 & 5 = Round 2, Slides 6 & 7 = Round 3, Slides 8 & 9 = Round 4.\n"
-            "- Make every question fun, accurate, and family-friendly."
+            "- Slides 2 & 3 = Round 1 (Clue + FIRST LETTER, then Reveal), Slides 4 & 5 = Round 2, Slides 6 & 7 = Round 3, Slides 8 & 9 = Round 4.\n"
+            "- On every Question slide, clearly show the artist's FIRST LETTER as a hint (e.g., hero_stat='STARTS WITH B') and give 1-2 positive achievement clues.\n"
+            "- Keep it 100% celebratory, factual, and free of any hate, beef, or negative comparisons."
         )
         history["used_subjects"].extend(picked)
 
     elif mode == "goat_achievements":
         mode_prompt = (
-            "MODE: DID YOU KNOW — MESSI, RONALDO & NEYMAR ACHIEVEMENTS (1:30 YOUTUBE VIDEO)\n"
-            "- Create 8 verified, jaw-dropping 'Did You Know?' achievement slides (Slides 2-9) "
-            "balanced across Lionel Messi, Cristiano Ronaldo, and Neymar Jr.\n"
-            "- Every slide headline should start with or evoke 'DID YOU KNOW...?' followed by the verified achievement.\n"
-            "- Keep all 3 players respected, strictly factual, and neutral (no insults or negative comparisons)."
+            "MODE: GREATNESS ONLY — ICONIC ACHIEVEMENTS (1:30 YOUTUBE VIDEO)\n"
+            "- Create 8 verified, awe-inspiring achievement slides (Slides 2-9) "
+            "celebrating Lionel Messi, Cristiano Ronaldo, and Neymar Jr.\n"
+            "- Focus strictly on records, trophies, and unforgettable moments. Zero hate, zero insults, zero toxic comparisons.\n"
+            "- NEVER start any headline, slide, title, or description with 'Did you know'."
         )
 
     else:  # football_trivia
@@ -182,10 +183,11 @@ def generate_plan(mode: str, history: dict) -> tuple[dict, dict]:
             pool = FOOTBALL_CLUBS_PLAYERS.copy()
         picked = random.sample(pool, 4)
         mode_prompt = (
-            "MODE: EUROPEAN & WORLD FOOTBALL TRIVIA (1:30 YOUTUBE VIDEO)\n"
-            f"- Include fresh trivia covering these subjects: {', '.join(picked)}.\n"
-            "- Slides 2 & 3 = Round 1 (Q then A), Slides 4 & 5 = Round 2, Slides 6 & 7 = Round 3, Slides 8 & 9 = Round 4.\n"
-            "- Double-check every stat, year, trophy count, and spelling."
+            "MODE: GUESS THE FOOTBALLER — FIRST LETTER EDITION (1:30 YOUTUBE VIDEO)\n"
+            f"- Spotlight these 4 subjects across 4 Question/Answer rounds (Slides 2-9): {', '.join(picked)}.\n"
+            "- Slides 2 & 3 = Round 1 (Clue + FIRST LETTER, then Reveal), Slides 4 & 5 = Round 2, Slides 6 & 7 = Round 3, Slides 8 & 9 = Round 4.\n"
+            "- On every Question slide, clearly show the FIRST LETTER as a hint (e.g., hero_stat='STARTS WITH M') plus verified career achievements.\n"
+            "- Keep it 100% positive, respectful, and family-friendly."
         )
         history["used_subjects"].extend(picked)
 
@@ -198,18 +200,19 @@ Avoid repeating these recent topics: {avoid_topics}
 
 STRICT STRUCTURE (EXACTLY {SLIDE_COUNT} SLIDES):
 - Slide 1 (Title Cover, 5s): Punchy cover headline and short subtitle.
-- Slides 2 to 9 (Content/Trivia/Did You Know, 10s each): Crisp, verified, easy-to-read facts.
+- Slides 2 to 9 (Content/Trivia/Achievements, 10s each): Crisp, verified, easy-to-read facts.
 - Slide 10 (Closing, 5s): headline="THANKS FOR WATCHING", subtext="Subscribe for more daily football & Afrobeats trivia."
 
 SEO REQUIREMENTS (REQUIRED):
-- `title`: Click-worthy YouTube title under 90 characters (e.g., "Did You Know? 8 Insane Messi, Ronaldo & Neymar Records!").
+- `title`: Click-worthy YouTube title under 90 characters (e.g., "Can You Guess All 4? Afrobeats First-Letter Challenge!"). NEVER start with "Did you know".
 - `caption`: Short 1-2 sentence hook for social previews.
-- `description`: 2 short SEO-rich paragraphs summarizing the video + chapter timestamps (0:00 Intro, 0:05 ..., 1:25 Outro).
+- `description`: Start with a bold, catchy hook line (challenge the viewer to score 4/4, comment their score, or appreciate greatness). NEVER start with "Did you know". Follow with 1 short SEO paragraph + chapter timestamps (0:00 Intro, 0:05 ..., 1:25 Outro).
 - `hashtags`: Array of EXACTLY {MAX_HASHTAGS} relevant hashtags WITH `#` (e.g. ["#FootballTrivia", "#Messi", "#Ronaldo"]).
 - `keywords`: Array of YouTube Studio search tags WITHOUT `#`, totaling around {MAX_TAGS_CHARS} characters max.
 
 SAFETY:
-- 100% factual, family-friendly, neutral tone.
+- 100% factual, family-friendly, positive tone. Zero hate, beef, or negative comparisons.
+- NEVER use the phrase "Did you know" anywhere in the JSON.
 - In `image_prompt`, describe ONLY abstract textures, lighting, empty stadiums, or minimalist objects—NEVER mention any person, player, artist, face, crowd, silhouette, or body part.
 - NO yellow, orange, or pink in any `image_prompt`.
 
@@ -218,14 +221,14 @@ Return ONLY valid JSON:
   "topic": "Short internal topic name",
   "title": "SEO YouTube Title under 90 chars",
   "caption": "Short 1-2 sentence hook caption.",
-  "description": "SEO description with timestamps...",
+  "description": "Catchy SEO description with timestamps...",
   "hashtags": ["#TagOne", "#TagTwo"],
   "keywords": ["search tag one", "search tag two"],
   "slides": [
     {{
-      "tag": "DID YOU KNOW",
+      "tag": "GREATNESS ONLY",
       "headline": "SHORT BOLD HEADLINE",
-      "subtext": "Clear, verified 1-2 sentence fact or trivia clue.",
+      "subtext": "Clear, verified 1-2 sentence achievement or first-letter clue.",
       "hero_stat": "91 GOALS",
       "image_prompt": "Abstract dark luxury 16:9 background texture, NO people, NO text, NO yellow/orange/pink"
     }}
@@ -397,6 +400,13 @@ def build_slide_16x9(slide: dict, idx: int, theme: dict, mode_label: str) -> Pat
     return out_path
 
 
+def build_thumbnail(slide1_path: Path) -> Path:
+    thumb_path = OUT_DIR / "thumbnail.jpg"
+    img = Image.open(slide1_path).convert("RGB").resize((1280, 720), Image.Resampling.LANCZOS)
+    img.save(thumb_path, format="JPEG", quality=92)
+    return thumb_path
+
+
 def compile_video_90s(slides: list[Path], out_mp4: Path) -> Path:
     xfades = ["slideleft", "fadeblack", "wipeleft", "smoothleft"]
     inputs, filters = [], []
@@ -445,7 +455,7 @@ def upload_release_asset(file_path: Path) -> str:
     return f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/yt-latest/{file_path.name}"
 
 
-def send_to_webhook(video_path: Path, plan: dict, mode: str):
+def send_to_webhook(video_path: Path, thumb_path: Path, plan: dict, mode: str):
     hashtags, keywords = enforce_tag_limits(
         plan.get("hashtags", []),
         plan.get("keywords", []),
@@ -453,6 +463,7 @@ def send_to_webhook(video_path: Path, plan: dict, mode: str):
     hashtag_str = " ".join(hashtags)
     full_description = f"{plan.get('description', '').strip()}\n\n{hashtag_str}".strip()
     video_url = upload_release_asset(video_path)
+    thumbnail_url = upload_release_asset(thumb_path)
 
     category_id = "24" if mode == "afrobeats_trivia" else "17"  # 24=Entertainment, 17=Sports
 
@@ -467,6 +478,7 @@ def send_to_webhook(video_path: Path, plan: dict, mode: str):
         "hashtags": hashtags,
         "keywords": keywords,
         "video_url": video_url,
+        "thumbnail_url": thumbnail_url,
     }
     if not YT_WEBHOOK_URL:
         raise ValueError("Missing webhook URL: neither YT_WEBHOOK_URL nor POST_WEBHOOK_URL is set.")
@@ -481,7 +493,7 @@ if __name__ == "__main__":
     label_map = {
         "football_trivia": "FOOTBALL TRIVIA",
         "afrobeats_trivia": "AFROBEATS TRIVIA",
-        "goat_achievements": "DID YOU KNOW",
+        "goat_achievements": "GREATNESS ONLY",
     }
     print(f"[{NOW_WAT.isoformat()}] Mode: {mode}")
 
@@ -492,4 +504,5 @@ if __name__ == "__main__":
     slides = [build_slide_16x9(s, i + 1, theme, label_map[mode]) for i, s in enumerate(plan["slides"])]
     out_mp4 = OUT_DIR / "final_youtube_1m30.mp4"
     compile_video_90s(slides, out_mp4)
-    send_to_webhook(out_mp4, plan, mode)
+    thumb_jpg = build_thumbnail(slides[0])
+    send_to_webhook(out_mp4, thumb_jpg, plan, mode)
