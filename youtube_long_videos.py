@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import random
@@ -8,6 +9,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
+import edge_tts
 import requests
 from google import genai
 from google.genai import types
@@ -24,7 +26,6 @@ YT_WEBHOOK_URL = (
 
 OUT_DIR = Path("output_yt_long")
 OUT_DIR.mkdir(exist_ok=True)
-SOUNDS_DIR = Path("assets/sounds")
 HISTORY_FILE = Path("yt_long_history.json")
 
 # 16:9 Horizontal Long-Form YouTube Specs (90 seconds = 1:30)
@@ -293,33 +294,43 @@ def render_gradient_bg(base_rgb, accent_rgb, seed: int) -> Image.Image:
 
 
 def generate_bg(safe_prompt: str, out_path: Path, base_rgb, accent_rgb, seed: int) -> Image.Image:
-    # 1. Gemini (Nano Banana)
-    try:
-        resp = client.models.generate_content(
-            model="gemini-nano-banana-3",
-            contents=safe_prompt,
-            config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
-        )
-        for part in resp.candidates[0].content.parts:
-            if part.inline_data and part.inline_data.data:
-                out_path.write_bytes(part.inline_data.data)
-                return Image.open(out_path).convert("RGBA").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-    except Exception as e:
-        print(f"[bg] Gemini fallback triggered: {e}")
+    # 1. Gemini (Nano Banana) with 1 retry
+    for attempt in range(2):
+        try:
+            resp = client.models.generate_content(
+                model="gemini-nano-banana-3",
+                contents=safe_prompt,
+                config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+            )
+            for part in resp.candidates[0].content.parts:
+                if part.inline_data and part.inline_data.data:
+                    out_path.write_bytes(part.inline_data.data)
+                    print(f"[bg] Slide {seed}: Gemini OK")
+                    return Image.open(out_path).convert("RGBA").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
+        except Exception as e:
+            print(f"[bg] Slide {seed} Gemini attempt {attempt + 1} failed: {e}")
+            time.sleep(2)
 
-    # 2. Pollinations.ai backup (&nologo=true + bottom 10% crop)
-    try:
-        url = f"https://image.pollinations.ai/prompt/{quote(safe_prompt)}?width=960&height=540&nologo=true"
-        r = requests.get(url, timeout=90)
-        r.raise_for_status()
-        out_path.write_bytes(r.content)
-        img = Image.open(out_path).convert("RGBA")
-        img = img.crop((0, 0, img.width, int(img.height * 0.90)))
-        return img.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-    except Exception as e:
-        print(f"[bg] Pollinations fallback triggered: {e}")
+    # 2. Pollinations.ai backup with retries + unique seed per slide
+    for attempt in range(2):
+        try:
+            url = (
+                f"https://image.pollinations.ai/prompt/{quote(safe_prompt)}"
+                f"?width=1280&height=720&nologo=true&seed={seed * 97 + attempt}"
+            )
+            r = requests.get(url, timeout=90)
+            r.raise_for_status()
+            out_path.write_bytes(r.content)
+            img = Image.open(out_path).convert("RGBA")
+            img = img.crop((0, 0, img.width, int(img.height * 0.90)))
+            print(f"[bg] Slide {seed}: Pollinations OK")
+            return img.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
+        except Exception as e:
+            print(f"[bg] Slide {seed} Pollinations attempt {attempt + 1} failed: {e}")
+            time.sleep(3)
 
-    # 3. Studio gradient + orb
+    # 3. Last-resort studio gradient
+    print(f"[bg] Slide {seed}: fell back to gradient")
     return render_gradient_bg(base_rgb, accent_rgb, seed)
 
 
@@ -407,7 +418,32 @@ def build_thumbnail(slide1_path: Path) -> Path:
     return thumb_path
 
 
-def compile_video_90s(slides: list[Path], out_mp4: Path) -> Path:
+async def _tts_uk_deep(text: str, out_mp3: Path):
+    communicate = edge_tts.Communicate(
+        text=text,
+        voice="en-GB-RyanNeural",
+        rate="-4%",
+        pitch="-10Hz",
+    )
+    await communicate.save(str(out_mp3))
+
+
+def build_voiceover(plan: dict, out_mp3: Path) -> Path:
+    parts = []
+    for i, slide in enumerate(plan.get("slides", []), start=1):
+        head = str(slide.get("headline", "")).strip()
+        sub = str(slide.get("subtext", "")).strip()
+        if i == SLIDE_COUNT:
+            parts.append("Thanks for watching. Subscribe for more daily football and Afrobeats trivia.")
+        else:
+            parts.append(f"{head}. {sub}")
+    full_script = " ".join(parts)
+    asyncio.run(_tts_uk_deep(full_script, out_mp3))
+    print(f"[vo] Deep UK voiceover saved: {out_mp3} ({out_mp3.stat().st_size} bytes)")
+    return out_mp3
+
+
+def compile_video_90s(slides: list[Path], voiceover_mp3: Path, out_mp4: Path) -> Path:
     xfades = ["slideleft", "fadeblack", "wipeleft", "smoothleft"]
     inputs, filters = [], []
     adj_durations = [d + TRANSITION_DUR for d in SLIDE_DURATIONS]
@@ -430,19 +466,14 @@ def compile_video_90s(slides: list[Path], out_mp4: Path) -> Path:
         prev = out_lbl
         running = offset + adj_durations[i]
 
-    tracks = list(SOUNDS_DIR.glob("*.mp3")) if SOUNDS_DIR.exists() else []
-    cmd = ["ffmpeg", "-y", *inputs]
-    if tracks:
-        cmd += ["-stream_loop", "-1", "-i", str(random.choice(tracks))]
-    else:
-        cmd += ["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]
-
-    cmd += [
+    cmd = [
+        "ffmpeg", "-y", *inputs,
+        "-i", str(voiceover_mp3.resolve()),
         "-filter_complex", ";".join(filters),
         "-map", f"[{prev}]", "-map", f"{len(slides)}:a",
         "-t", "90",
         "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-r", str(FPS),
-        "-c:a", "aac", "-b:a", "192k", "-shortest",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
         str(out_mp4),
     ]
     subprocess.run(cmd, check=True)
@@ -502,7 +533,9 @@ if __name__ == "__main__":
 
     theme = random.choice(THEMES)
     slides = [build_slide_16x9(s, i + 1, theme, label_map[mode]) for i, s in enumerate(plan["slides"])]
+    voiceover_mp3 = OUT_DIR / "voiceover_uk_deep.mp3"
+    build_voiceover(plan, voiceover_mp3)
     out_mp4 = OUT_DIR / "final_youtube_1m30.mp4"
-    compile_video_90s(slides, out_mp4)
+    compile_video_90s(slides, voiceover_mp3, out_mp4)
     thumb_jpg = build_thumbnail(slides[0])
     send_to_webhook(out_mp4, thumb_jpg, plan, mode)
