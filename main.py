@@ -27,9 +27,10 @@ SOUNDS_DIR = Path("assets/sounds")
 HISTORY_FILE = Path("post_history.json")
 
 SLIDE_COUNT = 7
-TITLE_SLIDE_DURATION = 3  # Slide 1 (Title): 3 seconds
-SLIDE_DURATION = 5        # Slides 2-7 (Content + Closing): 5 seconds each
-TRANSITION_DUR = 0.25     # 0.25s crisp xfade between slides
+TITLE_SLIDE_DURATION = 5.0    # Slide 1 (Title): 5.0 seconds
+SLIDE_DURATION = 10.5         # Slides 2-6 (Content): 10.5 seconds each
+CLOSING_SLIDE_DURATION = 5.0  # Slide 7 (Closing): 5.0 seconds
+TRANSITION_DUR = 0.25         # 6 transitions x 0.25s = 1.5s overlap -> 61.0s total (1:01)
 FPS = 30
 WIDTH, HEIGHT = 1080, 1920
 
@@ -41,64 +42,128 @@ CONTENT_W = WIDTH - (SAFE_X * 2)
 
 WAT = timezone(timedelta(hours=1))
 NOW_WAT = datetime.now(WAT)
-IS_MONDAY = (NOW_WAT.weekday() == 0)
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-# ---------- LARGE SHUFFLED POOLS (PREVENTS AI FROM REPEATING THE SAME 3) ----------
+# ---------- 100-ENTRY POOLS (LIVING, MAINSTREAM/GLOBAL ICONS ONLY) ----------
 GLOBAL_MUSIC_ARTISTS = [
-    "Drake", "Taylor Swift", "The Weeknd", "Kendrick Lamar", "Rihanna",
-    "Beyonce", "SZA", "Travis Scott", "Billie Eilish", "Bruno Mars",
-    "Dua Lipa", "Bad Bunny", "J. Cole", "Frank Ocean", "Ariana Grande",
-    "Post Malone", "Tyler, The Creator", "Doja Cat", "Justin Bieber", "Ed Sheeran",
-    "Coldplay", "Sabrina Carpenter", "Chappell Roan", "Olivia Rodrigo", "Future",
-    "Metro Boomin", "21 Savage", "Playboi Carti", "Don Toliver", "Daniel Caesar",
-    "Summer Walker", "H.E.R.", "Khalid", "Anderson .Paak", "Pharrell Williams",
-    "Calvin Harris", "Fred again..", "Disclosure", "Kaytranada", "Tame Impala",
-    "The Kid LAROI", "Central Cee", "Dave", "Stormzy", "Skepta",
-    "J Hus", "Little Simz", "PinkPantheress", "Raye", "Sade",
-    "Alicia Keys", "Usher", "Chris Brown", "Ne-Yo", "Eminem",
-    "Nas", "Jay-Z", "A$AP Rocky", "Kid Cudi", "Childish Gambino",
+    "Bad Bunny", "Drake", "Taylor Swift", "The Weeknd", "BTS",
+    "Justin Bieber", "Bruno Mars", "Ariana Grande", "Ed Sheeran", "Olivia Rodrigo",
+    "Rihanna", "Beyonce", "Kendrick Lamar", "Billie Eilish", "Dua Lipa",
+    "SZA", "Travis Scott", "Post Malone", "Doja Cat", "Eminem",
+    "Coldplay", "Katy Perry", "Sabrina Carpenter", "Chappell Roan", "Tame Impala",
+    "Lady Gaga", "Shakira", "Karol G", "J Balvin", "Peso Pluma",
+    "Olivia Dean", "Don Toliver", "Future", "Metro Boomin", "21 Savage",
+    "Playboi Carti", "J. Cole", "Frank Ocean", "Tyler, The Creator", "Nicki Minaj",
+    "Cardi B", "Chris Brown", "Usher", "Alicia Keys", "Sia",
+    "Calvin Harris", "David Guetta", "The Chainsmokers", "Maroon 5", "Imagine Dragons",
+    "Harry Styles", "Zayn", "Miley Cyrus", "Selena Gomez", "Shawn Mendes",
+    "Charlie Puth", "Sam Smith", "Adele", "Hozier", "Noah Kahan",
+    "Morgan Wallen", "Luke Combs", "Kehlani", "Summer Walker", "Daniel Caesar",
+    "H.E.R.", "Khalid", "Anderson .Paak", "Pharrell Williams", "Jay-Z",
+    "Nas", "A$AP Rocky", "Kid Cudi", "Childish Gambino", "Lil Wayne",
+    "Lil Baby", "Gunna", "Young Thug", "Central Cee", "Dave",
+    "Stormzy", "Skepta", "Raye", "PinkPantheress", "Zara Larsson",
+    "Tate McRae", "Lana Del Rey", "Lorde", "Gracie Abrams", "Charli XCX",
+    "Rauw Alejandro", "Feid", "Anuel AA", "Daddy Yankee", "Maluma",
+    "KATSEYE", "BLACKPINK", "Fred again..", "Kaytranada", "Disclosure",
 ]
 
 AFROBEATS_ARTISTS = [
     "Burna Boy", "Wizkid", "Davido", "Rema", "Tems",
-    "Asake", "Ayra Starr", "Omah Lay", "Fireboy DML", "Olamide",
-    "Kizz Daniel", "Adekunle Gold", "Simi", "Tiwa Savage", "Yemi Alade",
-    "Ckay", "BNXN", "Victony", "Ruger", "Lojay",
-    "Pheelz", "Young Jonn", "Seyi Vibez", "Shallipopi", "Odumodublvck",
-    "Joeboy", "Mayorkun", "Zlatan", "Naira Marley", "Flavour",
-    "Phyno", "Tekno", "Patoranking", "Mr Eazi", "Maleek Berry",
-    "Sarz", "Wande Coal", "D'banj", "2Baba", "P-Square",
+    "Asake", "Ayra Starr", "Omah Lay", "Kizz Daniel", "Fireboy DML",
+    "Adekunle Gold", "Tiwa Savage", "Ckay", "BNXN", "Victony",
+    "Ruger", "Joeboy", "Seyi Vibez", "Olamide", "Tyla",
+    "Shallipopi", "Odumodublvck", "Young Jonn", "Pheelz", "Mayorkun",
+    "Zlatan", "Naira Marley", "Flavour", "Phyno", "Tekno",
+    "Patoranking", "Mr Eazi", "Simi", "Yemi Alade", "Lojay",
+    "Maleek Berry", "Sarz", "Wande Coal", "D'banj", "2Baba",
+    "P-Square", "Timaya", "Banky W", "M.I Abaga", "Ice Prince",
+    "Chike", "Johnny Drille", "Ladipoe", "Magixx", "Boy Spyce",
+    "Crayon", "Mavins", "Zinoleesky", "Bella Shmurda", "Peruzzi",
+    "Guchi", "Qing Madi", "Fave", "Libianca", "Amaarae",
     "Black Sherif", "Stonebwoy", "Sarkodie", "King Promise", "Gyakie",
-    "Amaarae", "Sauti Sol", "Diamond Platnumz", "Tyla", "Uncle Waffles",
-    "Makhadzi", "Kabza De Small", "DJ Maphorisa", "Focalistic", "Fally Ipupa",
+    "Camidoh", "KiDi", "Kuami Eugene", "Shatta Wale", "R2Bees",
+    "Diamond Platnumz", "Harmonize", "Zuchu", "Rayvanny", "Ali Kiba",
+    "Sauti Sol", "Bien", "Fally Ipupa", "Innoss'B", "Tayc",
+    "Dadju", "Aya Nakamura", "Kabza De Small", "DJ Maphorisa", "Focalistic",
+    "Uncle Waffles", "Makhadzi", "Master KG", "Kamo Mphela", "Nasty C",
+    "Khaid", "BhadBoi OML", "TitoM", "Yuppe", "Tyler ICU",
+    "Oxlade", "Reekado Banks", "Korede Bello", "Skiibii", "Chinko Ekun",
 ]
 
+# 100 Living Footballers — Messi & Ronaldo Era (mid-2000s to present)
 FOOTBALL_PLAYERS = [
-    "Kylian Mbappe", "Erling Haaland", "Vinicius Junior", "Jude Bellingham", "Lamine Yamal",
-    "Mohamed Salah", "Harry Kane", "Bukayo Saka", "Cole Palmer", "Phil Foden",
-    "Kevin De Bruyne", "Rodri", "Pedri", "Gavi", "Robert Lewandowski",
-    "Lautaro Martinez", "Victor Osimhen", "Ademola Lookman", "Khvicha Kvaratskhelia", "Rafael Leao",
-    "Ousmane Dembele", "Bradley Barcola", "Florian Wirtz", "Jamal Musiala", "Alphonso Davies",
-    "Trent Alexander-Arnold", "Virgil van Dijk", "William Saliba", "Ruben Dias", "Achraf Hakimi",
-    "Thibaut Courtois", "Alisson Becker", "Mike Maignan", "Declan Rice", "Bruno Fernandes",
-    "Martin Odegaard", "Son Heung-min", "Alexander Isak", "Julian Alvarez", "Antoine Griezmann",
-    "Federico Valverde", "Aurelien Tchouameni", "Eduardo Camavinga", "Nicolo Barella", "Alessandro Bastoni",
-    "Theo Hernandez", "Christian Pulisic", "Nico Williams", "Dani Olmo", "Joshua Kimmich",
+    "Lionel Messi", "Cristiano Ronaldo", "Kylian Mbappe", "Erling Haaland", "Lamine Yamal",
+    "Harry Kane", "Jude Bellingham", "Vinicius Junior", "Mohamed Salah", "Michael Olise",
+    "Rodri", "Bukayo Saka", "Cole Palmer", "Phil Foden", "Kevin De Bruyne",
+    "Pedri", "Robert Lewandowski", "Neymar Jr", "Luka Modric", "Toni Kroos",
+    "Sergio Ramos", "Raphinha", "Vitinha", "Lautaro Martinez", "Ousmane Dembele",
+    "Jamal Musiala", "Florian Wirtz", "Virgil van Dijk", "Thibaut Courtois", "Alisson Becker",
+    "Gavi", "Frenkie de Jong", "Ter Stegen", "Ronald Araujo", "Jules Kounde",
+    "Federico Valverde", "Aurelien Tchouameni", "Eduardo Camavinga", "Antonio Rudiger", "Eder Militao",
+    "Trent Alexander-Arnold", "Declan Rice", "Martin Odegaard", "William Saliba", "Gabriel Magalhaes",
+    "Bruno Fernandes", "Marcus Rashford", "Ruben Dias", "Bernardo Silva", "Josko Gvardiol",
+    "Son Heung-min", "Alexander Isak", "Bruno Guimaraes", "Julian Alvarez", "Antoine Griezmann",
+    "Jan Oblak", "Achraf Hakimi", "Bradley Barcola", "Khvicha Kvaratskhelia", "Rafael Leao",
+    "Theo Hernandez", "Mike Maignan", "Nicolo Barella", "Alessandro Bastoni", "Hakan Calhanoglu",
+    "Victor Osimhen", "Ademola Lookman", "Christian Pulisic", "Nico Williams", "Dani Olmo",
+    "Joshua Kimmich", "Alphonso Davies", "Manuel Neuer", "Emiliano Martinez", "Alexis Mac Allister",
+    "Enzo Fernandez", "Moises Caicedo", "Luis Diaz", "Darwin Nunez", "Cody Gakpo",
+    "Dominik Szoboszlai", "Gianluigi Donnarumma", "Marquinhos", "Nuno Mendes", "Joao Neves",
+    "Desire Doue", "Pau Cubarsi", "Andres Iniesta", "Xavi Hernandez", "Sergio Busquets",
+    "Gareth Bale", "Eden Hazard", "Karim Benzema", "Luis Suarez", "Angel Di Maria",
+    "Marcelo", "Dani Carvajal", "Casemiro", "Ilkay Gundogan", "Thomas Muller",
 ]
 
-# Strict 50% European Football / 30% Global Music / 20% Afrobeats (Mon uses weekend results)
-CATEGORY_WEIGHTS = [
-    ("european_football", 50),
-    ("global_music", 30),
-    ("afrobeats", 20),
+# 100 Living Legendary Goalscorers — Mid-2000s Debutants (2003–2009)
+LEGENDARY_GOALSCORERS = [
+    "Cristiano Ronaldo", "Lionel Messi", "Robert Lewandowski", "Karim Benzema", "Luis Suarez",
+    "Sergio Aguero", "Edinson Cavani", "Radamel Falcao", "Gonzalo Higuain", "Neymar Jr",
+    "Antoine Griezmann", "Olivier Giroud", "Pierre-Emerick Aubameyang", "Alexis Sanchez", "Gareth Bale",
+    "Angel Di Maria", "Thomas Muller", "Marco Reus", "Jamie Vardy", "Sadio Mane",
+    "Romelu Lukaku", "Edin Dzeko", "Diego Costa", "Mario Mandzukic", "Ciro Immobile",
+    "Alexandre Lacazette", "Wissam Ben Yedder", "Bafetimbi Gomis", "Mario Balotelli", "Pedro Rodriguez",
+    "Mesut Ozil", "Cesc Fabregas", "Arjen Robben", "Franck Ribery", "Luka Modric",
+    "Ivan Rakitic", "Marek Hamsik", "Dries Mertens", "Jose Callejon", "Lorenzo Insigne",
+    "Carlos Bacca", "Luis Muriel", "Duvan Zapata", "Roberto Firmino", "Lucas Moura",
+    "Willian", "Juan Mata", "David Silva", "Santi Cazorla", "Nani",
+    "Ricardo Quaresma", "Joao Moutinho", "Hulk", "Oscar", "Douglas Costa",
+    "Ivan Perisic", "Mario Gotze", "Toni Kroos", "Ilkay Gundogan", "Julian Draxler",
+    "Javier Hernandez", "Carlos Vela", "Giovani dos Santos", "Raul Jimenez", "Salomon Rondon",
+    "Youssef El-Arabi", "Islam Slimani", "Riyad Mahrez", "Andre Ayew", "Asamoah Gyan",
+    "Emmanuel Adebayor", "Papiss Cisse", "Demba Ba", "Moussa Sow", "Burak Yilmaz",
+    "Cenk Tosun", "Artem Dzyuba", "Andriy Yarmolenko", "Stevan Jovetic", "Mirko Vucinic",
+    "Goran Pandev", "Nikola Kalinic", "Andrej Kramaric", "Arkadiusz Milik", "Krzysztof Piatek",
+    "Giuseppe Rossi", "Fabio Quagliarella", "Domenico Berardi", "Andrea Belotti", "Stephan El Shaarawy",
+    "Gervinho", "Salomon Kalou", "Wilfried Bony", "Christian Benteke", "Divock Origi",
+    "Danny Welbeck", "Theo Walcott", "Daniel Sturridge", "Jermain Defoe", "Peter Crouch",
 ]
 
-MUSIC_MODES = [
-    "artists_to_listen",
-    "music_trivia",
+# ---------- EXACT 100% WEIGHTED TOPIC DISTRIBUTION ----------
+TOPIC_WEIGHTS = [
+    ("this_or_that_football", 20),
+    ("top_artists_and_songs", 15),
+    ("unbeaten_european_kings", 5),
+    ("ucl_unbeaten_runs", 5),
+    ("music_trivia", 25),
+    ("unbeaten_european_giants", 5),
+    ("perfect_european_runs", 10),
+    ("ucl_perfection", 5),
+    ("legendary_goalscorers", 10),
 ]
+
+TOPIC_MAP = {
+    "this_or_that_football":    ("european_football", "THIS OR THAT"),
+    "top_artists_and_songs":    (None, "TOP ARTISTS"),  # randomly selects global_music or afrobeats
+    "unbeaten_european_kings":  ("european_football", "UNBEATEN EUROPEAN KINGS"),
+    "ucl_unbeaten_runs":        ("european_football", "UCL UNBEATEN RUNS"),
+    "music_trivia":             (None, "MUSIC TRIVIA"),  # randomly selects global_music or afrobeats
+    "unbeaten_european_giants": ("european_football", "UNBEATEN EUROPEAN GIANTS"),
+    "perfect_european_runs":    ("european_football", "PERFECT EUROPEAN RUNS"),
+    "ucl_perfection":           ("european_football", "UCL PERFECTION"),
+    "legendary_goalscorers":    ("european_football", "LEGENDARY GOALSCORERS"),
+}
 
 # Shared cross-topic layout pool so EVERY category can vary its design style
 SHARED_LAYOUTS = [
@@ -111,7 +176,7 @@ SHARED_LAYOUTS = [
 
 CATEGORY_CONFIG = {
     "european_football": {
-        "niche": "European Football (Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions League) positive records, tactics, head-to-head comparisons, and verified match facts",
+        "niche": "European Football (Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions League) positive records, tactics, head-to-head comparisons, unbeaten runs, perfect runs, legendary goalscorers, and verified match facts",
         "label": "EUROPEAN FOOTBALL",
         "bg_style": (
             "artistic luxury editorial texture, dark marble veining, architectural stadium glass, "
@@ -301,7 +366,7 @@ TEXTURES = [
 ]
 
 
-# ---------- HISTORY HELPERS (PREVENTS REPEATED ARTISTS, TRIVIA, AND VS) ----------
+# ---------- HISTORY HELPERS (PREVENTS REPEATED CONTENT, ENTITIES & DESIGNS) ----------
 def load_history() -> dict:
     if HISTORY_FILE.exists():
         try:
@@ -310,17 +375,30 @@ def load_history() -> dict:
                 "artists": data.get("artists", []),
                 "trivia_artists": data.get("trivia_artists", []),
                 "vs_pairs": data.get("vs_pairs", []),
+                "goalscorers": data.get("goalscorers", []),
+                "used_topics": data.get("used_topics", []),
+                "last_design_combo": data.get("last_design_combo"),
+                "last_layout": data.get("last_layout"),
             }
         except Exception:
             pass
-    return {"artists": [], "trivia_artists": [], "vs_pairs": []}
+    return {
+        "artists": [],
+        "trivia_artists": [],
+        "vs_pairs": [],
+        "goalscorers": [],
+        "used_topics": [],
+        "last_design_combo": None,
+        "last_layout": None,
+    }
 
 
 def save_history(history: dict):
-    # Keep rolling windows so pools stay fresh forever
-    history["artists"] = history.get("artists", [])[-40:]
-    history["trivia_artists"] = history.get("trivia_artists", [])[-30:]
-    history["vs_pairs"] = history.get("vs_pairs", [])[-50:]
+    history["artists"] = history.get("artists", [])[-60:]
+    history["trivia_artists"] = history.get("trivia_artists", [])[-40:]
+    history["vs_pairs"] = history.get("vs_pairs", [])[-80:]
+    history["goalscorers"] = history.get("goalscorers", [])[-50:]
+    history["used_topics"] = history.get("used_topics", [])[-80:]
     HISTORY_FILE.write_text(json.dumps(history, indent=2), encoding="utf-8")
 
 
@@ -339,7 +417,6 @@ def pick_fresh_vs_pairs(pool: list[str], count: int, used_pairs: list[str]) -> l
     chosen_pairs = []
     chosen_names = set()
 
-    # Build fresh order-independent pairs without reusing players in the same video
     attempts = 0
     while len(chosen_pairs) < count and attempts < 500:
         attempts += 1
@@ -354,7 +431,6 @@ def pick_fresh_vs_pairs(pool: list[str], count: int, used_pairs: list[str]) -> l
         chosen_names.add(b)
         used_set.add(pair_key)
 
-    # Fallback if history is nearly exhausted
     while len(chosen_pairs) < count:
         a, b = random.sample(all_players, 2)
         if a not in chosen_names and b not in chosen_names:
@@ -369,16 +445,27 @@ def hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def pick_category() -> tuple[str, bool, bool, str | None]:
-    """Returns (category, is_weekend_results, is_this_or_that, music_mode)."""
-    if IS_MONDAY:
-        return "european_football", True, False, None
-    categories = [c[0] for c in CATEGORY_WEIGHTS]
-    weights = [c[1] for c in CATEGORY_WEIGHTS]
-    category = random.choices(categories, weights=weights, k=1)[0]
-    is_this_or_that = (category == "european_football" and random.random() < 0.25)
-    music_mode = random.choice(MUSIC_MODES) if category in ("global_music", "afrobeats") else None
-    return category, False, is_this_or_that, music_mode
+def pick_topic_and_category() -> tuple[str, str, bool, str | None]:
+    """Returns (topic_id, category, is_this_or_that, music_mode)."""
+    topic_ids = [t[0] for t in TOPIC_WEIGHTS]
+    weights = [t[1] for t in TOPIC_WEIGHTS]
+    topic_id = random.choices(topic_ids, weights=weights, k=1)[0]
+
+    base_cat, _ = TOPIC_MAP[topic_id]
+    if base_cat is None:
+        category = random.choice(["global_music", "afrobeats"])
+    else:
+        category = base_cat
+
+    is_this_or_that = (topic_id == "this_or_that_football")
+    if topic_id == "top_artists_and_songs":
+        music_mode = "artists_to_listen"
+    elif topic_id == "music_trivia":
+        music_mode = "music_trivia"
+    else:
+        music_mode = None
+
+    return topic_id, category, is_this_or_that, music_mode
 
 
 def _call_openai_compat(url: str, api_key: str, model: str, prompt: str) -> str:
@@ -412,29 +499,23 @@ def strip_engagement_sentences(text: str) -> str:
 
 
 def generate_verified_plan(
+    topic_id: str,
     category: str,
     history: dict,
-    is_weekend_results: bool = False,
     is_this_or_that: bool = False,
     music_mode: str | None = None,
 ) -> tuple[dict, dict]:
     cfg = CATEGORY_CONFIG[category]
+    _, topic_label = TOPIC_MAP[topic_id]
     today_str = NOW_WAT.strftime("%A, %B %d, %Y at %I:%M %p WAT")
+    recent_topics_str = ", ".join(history.get("used_topics", [])[-25:]) or "None"
 
     picked_artists: list[str] = []
     picked_vs: list[tuple[str, str]] = []
     picked_trivia: list[str] = []
+    picked_goalscorers: list[str] = []
 
-    if is_weekend_results:
-        special_instruction = (
-            "SPECIAL MONDAY EDITION — THOROUGH RESEARCH REQUIRED: Create a 'TOP EUROPE WEEKEND MATCH RESULTS' "
-            "recap covering the actual matches played over the just-ended weekend across the Premier League, "
-            "La Liga, Serie A, Bundesliga, and Ligue 1. Double-check every club pairing and final scoreline "
-            "using reputable official sources before including it. Do NOT guess or invent any fixture or score. "
-            "Format each content slide's bars list with 3 to 5 match entries where label='HOME VS AWAY' (short club names) "
-            "and value='2 - 1'."
-        )
-    elif is_this_or_that:
+    if is_this_or_that:
         picked_vs = pick_fresh_vs_pairs(FOOTBALL_PLAYERS, 5, history["vs_pairs"])
         matchup_lines = "\n".join(
             [f"- Slide {i + 2}: {a} VS {b}" for i, (a, b) in enumerate(picked_vs)]
@@ -443,10 +524,9 @@ def generate_verified_plan(
             "SPECIAL FOOTBALL 'THIS OR THAT' EDITION — FOOTBALLER VS FOOTBALLER ONLY:\n"
             "- Use THESE EXACT 5 FRESH MATCHUPS (do NOT repeat or substitute other players):\n"
             f"{matchup_lines}\n"
-            "- Slide 1 (TITLE SLIDE) MUST have headline='THIS OR THAT' and a short engaging subtitle introducing "
-            "the footballer matchups.\n"
+            "- Slide 1 (TITLE SLIDE) MUST have headline='THIS OR THAT' and a short engaging subtitle.\n"
             "- SPELLING CHECK: Double-check every single footballer's full name spelling.\n"
-            "- Keep both players respected and strictly factual—never insult or disparage either player.\n"
+            "- Keep both players respected and strictly factual.\n"
             "- For each content slide (slides 2-6), put the two opposing footballers as the first two items in `bars`: "
             "item 0 = Player A (label = exact spelled footballer name; value = short verified stat), "
             "item 1 = Player B (label = exact spelled footballer name; value = short verified stat)."
@@ -456,61 +536,98 @@ def generate_verified_plan(
         picked_artists = pick_fresh_items(pool, 5, history["artists"])
         artist_lines = "\n".join([f"- Slide {i + 2}: {artist}" for i, artist in enumerate(picked_artists)])
         special_instruction = (
-            "MUSIC EDITION — TOP ARTIST AND SOME OF THEIR TOP SONGS (NO MILESTONES, NO STYLE/TRACK DESCRIPTIONS, NO TAGLINES):\n"
-            "- Slide 1 (TITLE SLIDE): Headline introducing top artists and some of their top songs (e.g., 'TOP ARTISTS & SONGS').\n"
-            "- Slides 2 to 6: You MUST feature THESE EXACT 5 DIFFERENT ARTISTS (one per slide, DO NOT swap them out):\n"
+            "MUSIC EDITION — TOP ARTIST AND SOME OF THEIR TOP SONGS:\n"
+            "- Slide 1 (TITLE SLIDE): headline='TOP ARTISTS & SONGS' with a short subtitle.\n"
+            "- Slides 2 to 6: Feature THESE EXACT 5 DIFFERENT ARTISTS (one per slide, DO NOT swap them out):\n"
             f"{artist_lines}\n"
             "- On each content slide (slides 2 to 6), `headline` MUST be the exact spelled artist stage name.\n"
-            "- Set `subtext` to an EMPTY STRING '' on slides 2 to 6. Do NOT include any tagline, style, genre, or track description.\n"
-            "- In `bars`, list EXACTLY 5 real, verified top songs by that EXACT artist (UNORDERED — do NOT include numbers "
-            "like '1.', '#1', rankings, years, or chart positions; set label = exact song title, value = '').\n"
-            "- STRICT ATTRIBUTION & VERIFICATION: Verify ALL 5 songs actually belong to that specific artist."
+            "- Set `subtext` to an EMPTY STRING '' on slides 2 to 6.\n"
+            "- In `bars`, list EXACTLY 5 real, verified top songs by that EXACT artist (UNORDERED — no numbers, years, or chart positions; set label = exact song title, value = '')."
         )
     elif music_mode == "music_trivia":
         pool = AFROBEATS_ARTISTS if category == "afrobeats" else GLOBAL_MUSIC_ARTISTS
         picked_trivia = pick_fresh_items(pool, 3, history["trivia_artists"])
         a1, a2, a3 = picked_trivia[0], picked_trivia[1], picked_trivia[2]
-        l1 = a1[0].upper()
-        l2 = a2[0].upper()
-        l3 = a3[0].upper()
+        l1, l2, l3 = a1[0].upper(), a2[0].upper(), a3[0].upper()
         special_instruction = (
-            "MUSIC TRIVIA EDITION — ARTIST STAGE NAME LETTER CHALLENGE (FRESH ARTISTS, NO REPEATS):\n"
+            "MUSIC TRIVIA EDITION — ARTIST STAGE NAME LETTER CHALLENGE:\n"
             "- Slide 1 (TITLE SLIDE): headline='MUSIC TRIVIA' and subtext='Name an artist starting with the letter shown.'.\n"
-            f"- Slide 2 (Round 1 Question): Ask to name an artist whose stage name starts with '{l1}'. "
-            f"headline='STARTS WITH {l1}', hero_stat='{l1}', subtext='Name an artist whose stage name starts with {l1}.'\n"
-            f"- Slide 3 (Round 1 Answer): MUST reveal '{a1}'. "
-            f"headline='ANSWER: {a1.upper()}', hero_stat='{a1.upper()}', subtext='One short verified fact about {a1}.'\n"
-            f"- Slide 4 (Round 2 Question): Ask to name an artist whose stage name starts with '{l2}'. "
-            f"headline='STARTS WITH {l2}', hero_stat='{l2}', subtext='Name an artist whose stage name starts with {l2}.'\n"
-            f"- Slide 5 (Round 2 Answer): MUST reveal '{a2}'. "
-            f"headline='ANSWER: {a2.upper()}', hero_stat='{a2.upper()}', subtext='One short verified fact about {a2}.'\n"
+            f"- Slide 2 (Round 1 Question): headline='STARTS WITH {l1}', hero_stat='{l1}', subtext='Name an artist whose stage name starts with {l1}.'\n"
+            f"- Slide 3 (Round 1 Answer): headline='ANSWER: {a1.upper()}', hero_stat='{a1.upper()}', subtext='One short verified fact about {a1}.'\n"
+            f"- Slide 4 (Round 2 Question): headline='STARTS WITH {l2}', hero_stat='{l2}', subtext='Name an artist whose stage name starts with {l2}.'\n"
+            f"- Slide 5 (Round 2 Answer): headline='ANSWER: {a2.upper()}', hero_stat='{a2.upper()}', subtext='One short verified fact about {a2}.'\n"
             f"- Slide 6 (Bonus Round): headline='BONUS: LETTER {l3}', hero_stat='{l3}', subtext='Name an artist whose stage name starts with {l3}.'\n"
             "- Every answer MUST be spelled 100% accurately."
         )
+    elif topic_id == "legendary_goalscorers":
+        picked_goalscorers = pick_fresh_items(LEGENDARY_GOALSCORERS, 5, history["goalscorers"])
+        scorer_lines = "\n".join([f"- Slide {i + 2}: {player}" for i, player in enumerate(picked_goalscorers)])
+        special_instruction = (
+            "LEGENDARY GOALSCORERS EDITION — LIST THEIR NAMES SLIDE BY SLIDE:\n"
+            "- Slide 1 (TITLE SLIDE): headline='LEGENDARY GOALSCORERS' and a short subtitle.\n"
+            "- Slides 2 to 6: Feature THESE EXACT 5 LEGENDARY GOALSCORERS (one per slide, DO NOT swap them out):\n"
+            f"{scorer_lines}\n"
+            "- On each content slide (slides 2 to 6), `headline` MUST be the exact goalscorer's name, "
+            "`hero_stat` MUST be a verified career goal stat or trophy milestone, "
+            "and `subtext` must be one short verified fact about their club/country legacy."
+        )
+    elif topic_id == "unbeaten_european_kings":
+        special_instruction = (
+            "TOPIC: UNBEATEN EUROPEAN KINGS — Highlight 5 verified historic unbeaten domestic league seasons or runs "
+            "by European clubs across different countries and eras (do not focus only on one club or league). "
+            "Slide 1 headline='UNBEATEN KINGS'."
+        )
+    elif topic_id == "ucl_unbeaten_runs":
+        special_instruction = (
+            "TOPIC: CHAMPIONS LEAGUE UNBEATEN RUNS — Highlight 5 verified historic unbeaten streaks in the UEFA Champions League "
+            "across different clubs and eras (verify exact match counts and seasons from UEFA records). "
+            "Slide 1 headline='UCL UNBEATEN RUNS'."
+        )
+    elif topic_id == "unbeaten_european_giants":
+        special_instruction = (
+            "TOPIC: UNBEATEN EUROPEAN GIANTS — Highlight 5 verified unbeaten runs across all competitions or major European "
+            "campaigns by giant European clubs from multiple leagues (Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga). "
+            "Slide 1 headline='UNBEATEN GIANTS'."
+        )
+    elif topic_id == "perfect_european_runs":
+        special_instruction = (
+            "TOPIC: PERFECT EUROPEAN RUNS — Highlight 5 verified perfect winning streaks or spotless group/qualifying campaigns "
+            "in European club football across diverse leagues and eras. Slide 1 headline='PERFECT RUNS'."
+        )
+    elif topic_id == "ucl_perfection":
+        special_instruction = (
+            "TOPIC: CHAMPIONS LEAGUE PERFECTION — Highlight 5 verified clubs or campaigns with 100% win records in a "
+            "UEFA Champions League group stage or flawless knockout run (verify exact stats from UEFA). "
+            "Slide 1 headline='UCL PERFECTION'."
+        )
     else:
         special_instruction = (
-            "Pick one fresh, uplifting, authentic, and thoroughly researched football topic (records, tactics, "
-            "timelines, countdowns, or curated lists)."
+            "Pick one fresh, uplifting, authentic, and thoroughly researched football or music topic."
         )
 
     prompt = f"""
-You are a senior sports and music editor creating a 7-slide vertical TikTok video (slide 1 is 3s title cover, slides 2-7 are 5s each).
+You are a senior sports and music editor creating a 7-slide vertical TikTok video (1:01 total length).
 Current date/time: {today_str}
 Category: {cfg["label"]}
-Niche focus: {cfg["niche"]}
+Selected Niche: {topic_label}
+DO NOT REPEAT any of these previously covered topics: [{recent_topics_str}]
 
 {special_instruction}
 
 RESEARCH, REPUTABLE SOURCES & ACCURACY STANDARD:
-- Use information from POPULAR, REPUTABLE, authoritative sources with integrity ONLY.
-- Every single stat, name, score, date, song title, and claim MUST be 100% factual and verified.
+- Use information ONLY from POPULAR, REPUTABLE, verified official sources (e.g., UEFA, FIFA, Opta, RSSSF, Guinness World Records, Billboard, Official Charts).
+- LIVING PEOPLE ONLY: Every footballer, goalscorer, and music artist featured MUST be currently alive. Never include anyone who has passed away.
+- MESSI & RONALDO ERA ONLY: Every footballer featured MUST be from the Messi and Ronaldo era (mid-2000s to present).
+- MID-2000s DEBUTANTS ONLY (FOR LEGENDS): Every footballer featured in Legendary Goalscorers MUST be currently alive and have started their senior professional career in the mid-2000s (2003–2009). Do NOT include pre-2003 veterans or post-2010 newcomers.
+- MAINSTREAM GLOBAL ICONS ONLY: Feature only globally famous, household-name footballers, goalscorers, and music artists.
+- Every single stat, name, score, date, unbeaten count, goal count, song title, and claim MUST be 100% factual and verified.
+- DO NOT focus on a single artist, footballer, or club across topics — explore widely across leagues, countries, and genres.
 - Verify every proper name and spelling twice before outputting.
-- Do NOT guess, exaggerate, or invent any statistic, song, or quote.
 
 SLIDE STRUCTURE (EXACTLY 7 SLIDES):
-- Slide 1 (TITLE SLIDE): {"headline MUST be 'THIS OR THAT'" if is_this_or_that else ("headline MUST be 'MUSIC TRIVIA'" if music_mode == "music_trivia" else "A punchy, curiosity-driven cover headline introducing the topic")} and a short 1-sentence subtitle.
+- Slide 1 (TITLE SLIDE): Punchy cover headline matching the niche and a short 1-sentence subtitle.
 - Slides 2 to 6 (CONTENT SLIDES): Follow the exact instructions above.
-- Slide 7 (CLOSING SLIDE): Use headline="THANKS FOR WATCHING" and subtext="Follow for more.".
+- Slide 7 (CLOSING SLIDE): headline="FOLLOW FOR MORE", subtext="".
 
 STRICT CAPTION RULES:
 - `caption` MUST be 1 to 2 purely informative, factual sentences about the topic.
@@ -522,13 +639,14 @@ STRICT CONTENT, TONE & SAFETY RULES:
 - FACTS ONLY, NEUTRAL, NO bad news, NO source attribution on slides, NO hashtags.
 - NO people's faces or realistic human figures in any image_prompt.
 - NO yellow, orange, or pink colors in any image_prompt.
+- NO logos or watermarks anywhere.
 - Exactly {SLIDE_COUNT} slides.
 - For each slide, include:
   - headline: 2 to 5 bold words
-  - subtext: 7 to 12 words forming one clear, complete, accurate sentence with proper punctuation (except slide 7: "Follow for more." and artists_to_listen slides 2-6: "").
-  - hero_stat: A short key number, letter, or highlight (e.g., "B", "15 GOALS", "2026", "#1").
+  - subtext: 7 to 12 words forming one clear, complete, accurate sentence (except slide 7: "" and artists_to_listen slides 2-6: "").
+  - hero_stat: A short key number, letter, or highlight (e.g., "B", "49 GAMES", "767 GOALS", "2026").
   - bars: List of 3 to 5 short label/value/percent items (label max 24 chars, value max 12 chars, percent 30-100).
-  - image_prompt: Unique lively luxury dark textured background matching the slide fact.
+  - image_prompt: Unique premium luxury dark textured background matching the slide fact.
 
 Return ONLY valid JSON matching this exact schema (no markdown fences, no extra text):
 {{
@@ -547,7 +665,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences, no extra 
         {{"label": "ITEM FOUR", "value": "", "percent": 68}},
         {{"label": "ITEM FIVE", "value": "", "percent": 61}}
       ],
-      "image_prompt": "Artistic luxury dark textured background, NO people, NO text, NO yellow/orange/pink"
+      "image_prompt": "Artistic luxury dark textured background, NO people, NO text, NO logos, NO yellow/orange/pink"
     }}
   ]
 }}
@@ -604,6 +722,8 @@ Return ONLY valid JSON matching this exact schema (no markdown fences, no extra 
     plan = json.loads(raw)
     if len(plan.get("slides", [])) != SLIDE_COUNT:
         raise ValueError(f"Expected {SLIDE_COUNT} slides, got {len(plan.get('slides', []))}")
+
+    # Enforce strict slide 1 & slide 7 titles in code
     if is_this_or_that:
         plan["slides"][0]["headline"] = "THIS OR THAT"
     elif music_mode == "music_trivia":
@@ -611,6 +731,11 @@ Return ONLY valid JSON matching this exact schema (no markdown fences, no extra 
     elif music_mode == "artists_to_listen":
         for s_i in range(1, SLIDE_COUNT - 1):
             plan["slides"][s_i]["subtext"] = ""
+    elif topic_id == "legendary_goalscorers":
+        plan["slides"][0]["headline"] = "LEGENDARY GOALSCORERS"
+
+    plan["slides"][-1]["headline"] = "FOLLOW FOR MORE"
+    plan["slides"][-1]["subtext"] = ""
 
     # Update rolling history so next runs never repeat
     if picked_artists:
@@ -619,12 +744,14 @@ Return ONLY valid JSON matching this exact schema (no markdown fences, no extra 
         history["trivia_artists"].extend(picked_trivia)
     if picked_vs:
         history["vs_pairs"].extend(["||".join(sorted([a.lower(), b.lower()])) for a, b in picked_vs])
+    if picked_goalscorers:
+        history["goalscorers"].extend(picked_goalscorers)
+    history["used_topics"].append(plan["topic"])
 
     return plan, history
 
 
 def apply_gradient_scrim(bg: Image.Image, base_rgb: tuple[int, int, int], max_alpha: int = 148) -> Image.Image:
-    """Darker behind text, lighter at edges so the background stays lively and visible (matches live_promo_drafts)."""
     scrim = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw = ImageDraw.Draw(scrim)
     br, bg_c, bb = base_rgb
@@ -746,7 +873,6 @@ def apply_dual_corner_glow(
 
 
 def render_gradient_bg(base_rgb, accent_rgb, seed) -> Image.Image:
-    """Rich studio gradient + soft glowing orb fallback (matches live_promo_drafts)."""
     base = Image.new("RGB", (WIDTH, HEIGHT), base_rgb)
     draw = ImageDraw.Draw(base)
     br, bg, bb = base_rgb
@@ -771,7 +897,7 @@ def render_gradient_bg(base_rgb, accent_rgb, seed) -> Image.Image:
 
 
 def generate_lively_background(safe_prompt: str, out_path: Path, base_rgb, accent_rgb, seed: int) -> Image.Image:
-    """Generates lively 9:16 backgrounds: Gemini (Nano Banana) -> Pollinations.ai (cropped & no logo) -> Studio Orb."""
+    """Generates premium 9:16 backgrounds: Gemini (Nano Banana) -> Pollinations.ai (cropped & no logo) -> Studio Orb."""
     # 1. Primary: Gemini API (Nano Banana)
     try:
         resp = client.models.generate_content(
@@ -841,6 +967,7 @@ def load_fonts():
 def build_slide_image(
     slide_data: dict,
     idx: int,
+    topic_id: str,
     category: str,
     theme: dict,
     theme2: dict,
@@ -850,6 +977,7 @@ def build_slide_image(
     music_mode: str | None = None,
 ) -> Path:
     cfg = CATEGORY_CONFIG[category]
+    _, topic_label = TOPIC_MAP[topic_id]
     base_rgb = hex_to_rgb(theme["bg"])
     card_rgb = hex_to_rgb(theme["card"])
     accent_rgb = hex_to_rgb(theme["accent"])
@@ -873,7 +1001,6 @@ def build_slide_image(
 
     img = generate_lively_background(safe_prompt, bg_raw_path, base_rgb, accent_rgb, idx)
 
-    # Dynamic gradient scrim (keeps background vibrant and visible like live_promo_drafts)
     img = apply_gradient_scrim(img, base_rgb, max_alpha=148)
     if layout == "diagonal_vs_split" or is_this_or_that:
         img = apply_dual_corner_glow(img, accent_rgb, alt_accent_rgb)
@@ -884,33 +1011,46 @@ def build_slide_image(
     draw = ImageDraw.Draw(img)
     fonts = load_fonts()
 
+    # --- DEDICATED SLIDE 7: CLOSING ("FOLLOW FOR MORE" ONLY, NO LOGOS/PILLS) ---
+    if layout == "closing_cta":
+        btn_w, btn_h = 680, 128
+        bx1, bx2 = (WIDTH - btn_w) // 2, (WIDTH + btn_w) // 2
+        by1, by2 = (HEIGHT - btn_h) // 2, (HEIGHT + btn_h) // 2
+        draw.rounded_rectangle(
+            [bx1, by1, bx2, by2],
+            radius=64,
+            fill=accent_rgb + (255,),
+        )
+        draw.text(
+            (WIDTH // 2, HEIGHT // 2),
+            "FOLLOW FOR MORE",
+            fill=base_rgb + (255,),
+            font=fonts["cta"],
+            anchor="mm",
+        )
+        img.convert("RGB").save(img_path, format="PNG")
+        return img_path
+
     # --- TOP & BOTTOM BROADCAST PROGRESS BARS ---
     top_fill = WIDTH if music_mode == "artists_to_listen" else int(WIDTH * (idx / SLIDE_COUNT))
     draw.rectangle([0, 0, WIDTH, 10], fill=(255, 255, 255, 30))
     draw.rectangle([0, 0, top_fill, 10], fill=accent_rgb + (255,))
     draw.rectangle([SAFE_X, HEIGHT - SAFE_BOTTOM + 40, WIDTH - SAFE_X, HEIGHT - SAFE_BOTTOM + 44], fill=accent_rgb + (90,))
 
-    # --- TOP-LEFT CATEGORY PILL BADGE (NO SLIDE NUMBERS) ---
+    # --- TOP-LEFT CATEGORY PILL BADGE (NO LOGOS OR SLIDE NUMBERS) ---
     pill_y = SAFE_TOP
-    if is_this_or_that:
-        pill_label = "THIS OR THAT"
-    elif music_mode == "music_trivia":
-        pill_label = "MUSIC TRIVIA"
-    elif music_mode == "artists_to_listen":
-        pill_label = "TOP ARTISTS"
-    else:
-        pill_label = cfg["label"]
-
-    pill_w = 390
+    pill_label = topic_label
+    pill_w = max(390, len(pill_label) * 18 + 60)
     draw.rounded_rectangle(
-        [SAFE_X, pill_y, SAFE_X + pill_w, pill_y + 54],
+        [SAFE_X, pill_y, min(WIDTH - SAFE_X, SAFE_X + pill_w), pill_y + 54],
         radius=27,
         fill=card_rgb + (235,),
         outline=accent_rgb + (240,),
         width=2,
     )
+    pill_center_x = (SAFE_X + min(WIDTH - SAFE_X, SAFE_X + pill_w)) // 2
     draw.text(
-        (SAFE_X + pill_w // 2, pill_y + 27),
+        (pill_center_x, pill_y + 27),
         pill_label,
         fill=accent_rgb + (255,),
         font=fonts["badge"],
@@ -923,6 +1063,8 @@ def build_slide_image(
             title_display = "THIS OR THAT"
         elif music_mode == "music_trivia":
             title_display = "MUSIC TRIVIA"
+        elif topic_id == "legendary_goalscorers":
+            title_display = "LEGENDARY GOALSCORERS"
         else:
             title_display = headline.upper()
         title_text = "\n".join(textwrap.wrap(title_display, width=10))
@@ -953,38 +1095,6 @@ def build_slide_image(
             spacing=14,
             anchor="ma",
             align="center",
-        )
-        img.convert("RGB").save(img_path, format="PNG")
-        return img_path
-
-    # --- DEDICATED SLIDE 7: CLOSING ---
-    if layout == "closing_cta":
-        close_text = "THANKS FOR\nWATCHING"
-        close_y = int(HEIGHT * 0.36)
-        draw.multiline_text(
-            (WIDTH // 2, close_y),
-            close_text,
-            fill=(255, 255, 255),
-            font=fonts["hero_xl"],
-            spacing=18,
-            anchor="ma",
-            align="center",
-        )
-        cb = draw.multiline_textbbox((WIDTH // 2, close_y), close_text, font=fonts["hero_xl"], spacing=18, anchor="ma", align="center")
-        btn_y = min(cb[3] + 92, HEIGHT - SAFE_BOTTOM - 140)
-        btn_w, btn_h = 560, 108
-        bx1, bx2 = (WIDTH - btn_w) // 2, (WIDTH + btn_w) // 2
-        draw.rounded_rectangle(
-            [bx1, btn_y, bx2, btn_y + btn_h],
-            radius=54,
-            fill=accent_rgb + (255,),
-        )
-        draw.text(
-            (WIDTH // 2, btn_y + btn_h // 2),
-            "FOLLOW FOR MORE",
-            fill=base_rgb + (255,),
-            font=fonts["cta"],
-            anchor="mm",
         )
         img.convert("RGB").save(img_path, format="PNG")
         return img_path
@@ -1227,13 +1337,13 @@ def pick_audio_track() -> Path | None:
     return random.choice(tracks) if tracks else None
 
 
-def compile_video(slides: list[Path], durations: list[int], out_mp4: Path) -> Path:
+def compile_video(slides: list[Path], durations: list[float], out_mp4: Path) -> Path:
     xfade_styles = ["slideleft", "fadeblack", "wipeleft", "smoothleft"]
     inputs = []
     filter_parts = []
 
     for i, (s, dur) in enumerate(zip(slides, durations)):
-        frames = dur * FPS
+        frames = int(round(dur * FPS))
         zoom_step = round(0.05 / max(1, frames), 6)
         inputs += ["-loop", "1", "-t", str(dur), "-i", str(s.resolve())]
         filter_parts.append(
@@ -1322,32 +1432,36 @@ def send_to_webhook(video_path: Path, plan: dict):
 
 if __name__ == "__main__":
     history = load_history()
-    category, is_weekend_results, is_this_or_that, music_mode = pick_category()
-    mode_tag = ""
-    if is_weekend_results:
-        mode_tag = " [MONDAY WEEKEND RESULTS]"
-    elif is_this_or_that:
-        mode_tag = " [THIS OR THAT]"
-    elif music_mode:
-        mode_tag = f" [{music_mode.upper()}]"
-    print(f"[{NOW_WAT.isoformat()}] Selected category: {category}{mode_tag}")
+    topic_id, category, is_this_or_that, music_mode = pick_topic_and_category()
+    print(f"[{NOW_WAT.isoformat()}] Selected topic: {topic_id} | Category: {category}")
 
     plan, history = generate_verified_plan(
+        topic_id,
         category,
         history,
-        is_weekend_results=is_weekend_results,
         is_this_or_that=is_this_or_that,
         music_mode=music_mode,
     )
-    save_history(history)
-    print(f"Verified topic: {plan['topic']}")
 
     themes = THEMES.copy()
     textures = TEXTURES.copy()
     layouts = CATEGORY_CONFIG[category]["layouts"].copy()
+
+    # Prevent repeating the exact previous theme + texture combo
     random.shuffle(themes)
     random.shuffle(textures)
-    random.shuffle(layouts)
+    if history.get("last_design_combo") == f"{themes[0]['name']}|{textures[0]}":
+        themes.append(themes.pop(0))
+        textures.append(textures.pop(0))
+    history["last_design_combo"] = f"{themes[0]['name']}|{textures[0]}"
+
+    # Prevent repeating the previous layout
+    available_layouts = [l for l in layouts if l != history.get("last_layout")]
+    random.shuffle(available_layouts)
+    history["last_layout"] = available_layouts[0]
+    save_history(history)
+
+    print(f"Verified topic: {plan['topic']}")
 
     slide_paths = []
     slide_durations = []
@@ -1358,10 +1472,7 @@ if __name__ == "__main__":
             slide_durations.append(TITLE_SLIDE_DURATION)
         elif slide_num == SLIDE_COUNT:
             chosen_layout = "closing_cta"
-            slide_durations.append(SLIDE_DURATION)
-        elif is_weekend_results:
-            chosen_layout = "weekend_scoreboard"
-            slide_durations.append(SLIDE_DURATION)
+            slide_durations.append(CLOSING_SLIDE_DURATION)
         elif is_this_or_that:
             chosen_layout = "diagonal_vs_split"
             slide_durations.append(SLIDE_DURATION)
@@ -1372,13 +1483,14 @@ if __name__ == "__main__":
             chosen_layout = "stage_spotlight" if category == "afrobeats" else "vinyl_spotlight"
             slide_durations.append(SLIDE_DURATION)
         else:
-            chosen_layout = layouts[i % len(layouts)]
+            chosen_layout = available_layouts[i % len(available_layouts)]
             slide_durations.append(SLIDE_DURATION)
 
         slide_paths.append(
             build_slide_image(
                 s,
                 slide_num,
+                topic_id,
                 category,
                 themes[i % len(themes)],
                 themes[(i + 5) % len(themes)],
