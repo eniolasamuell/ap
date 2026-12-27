@@ -27,8 +27,8 @@ SOUNDS_DIR = Path("assets/sounds")
 HISTORY_FILE = Path("post_history.json")
 
 SLIDE_COUNT = 7
-TITLE_SLIDE_DURATION = 5.0    # Slide 1 (Title): 5.0 seconds
-SLIDE_DURATION = 10.5         # Slides 2-6 (Content): 10.5 seconds each
+TITLE_SLIDE_DURATION = 2.0    # Slide 1 (Title): 2.0 seconds
+SLIDE_DURATION = 11.1         # Slides 2-6 (Content): 11.1 seconds each
 CLOSING_SLIDE_DURATION = 5.0  # Slide 7 (Closing): 5.0 seconds
 TRANSITION_DUR = 0.25         # 6 transitions x 0.25s = 1.5s overlap -> 61.0s total (1:01)
 FPS = 30
