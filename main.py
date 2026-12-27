@@ -45,6 +45,9 @@ NOW_WAT = datetime.now(WAT)
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
+FONT_BOLD_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT_REG_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+
 # ---------- 100-ENTRY POOLS (LIVING, MAINSTREAM/GLOBAL ICONS ONLY) ----------
 GLOBAL_MUSIC_ARTISTS = [
     "Bad Bunny", "Drake", "Taylor Swift", "The Weeknd", "BTS",
@@ -165,9 +168,8 @@ TOPIC_MAP = {
     "legendary_goalscorers":    ("european_football", "LEGENDARY GOALSCORERS"),
 }
 
-# Shared cross-topic layout pool so EVERY category can vary its design style
+# Shared cross-topic layout pool (diagonal_vs_split removed so VS slides only appear in THIS OR THAT)
 SHARED_LAYOUTS = [
-    "diagonal_vs_split",
     "weekend_scoreboard",
     "editorial_spotlight_list",
     "glass_release_chart",
@@ -941,23 +943,21 @@ def generate_lively_background(safe_prompt: str, out_path: Path, base_rgb, accen
 
 def load_fonts():
     try:
-        bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-        reg = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
         return {
-            "badge": ImageFont.truetype(bold, 24),
-            "cta": ImageFont.truetype(bold, 42),
-            "head": ImageFont.truetype(bold, 72),
-            "hero_xl": ImageFont.truetype(bold, 96),
-            "hero": ImageFont.truetype(bold, 118),
-            "sub": ImageFont.truetype(reg, 38),
-            "label": ImageFont.truetype(bold, 28),
-            "song": ImageFont.truetype(bold, 32),
-            "vs_name": ImageFont.truetype(bold, 42),
-            "vs_stat": ImageFont.truetype(bold, 30),
-            "num": ImageFont.truetype(bold, 50),
-            "vs": ImageFont.truetype(bold, 56),
-            "timeline_val": ImageFont.truetype(bold, 30),
-            "timeline_lbl": ImageFont.truetype(reg, 26),
+            "badge": ImageFont.truetype(FONT_BOLD_PATH, 24),
+            "cta": ImageFont.truetype(FONT_BOLD_PATH, 42),
+            "head": ImageFont.truetype(FONT_BOLD_PATH, 72),
+            "hero_xl": ImageFont.truetype(FONT_BOLD_PATH, 96),
+            "hero": ImageFont.truetype(FONT_BOLD_PATH, 118),
+            "sub": ImageFont.truetype(FONT_REG_PATH, 38),
+            "label": ImageFont.truetype(FONT_BOLD_PATH, 28),
+            "song": ImageFont.truetype(FONT_BOLD_PATH, 32),
+            "vs_name": ImageFont.truetype(FONT_BOLD_PATH, 42),
+            "vs_stat": ImageFont.truetype(FONT_BOLD_PATH, 30),
+            "num": ImageFont.truetype(FONT_BOLD_PATH, 50),
+            "vs": ImageFont.truetype(FONT_BOLD_PATH, 56),
+            "timeline_val": ImageFont.truetype(FONT_BOLD_PATH, 30),
+            "timeline_lbl": ImageFont.truetype(FONT_REG_PATH, 26),
         }
     except OSError:
         f = ImageFont.load_default()
@@ -969,6 +969,99 @@ def load_fonts():
                 "timeline_val", "timeline_lbl",
             )
         }
+
+
+# ---------- AUTO-FIT TEXT HELPERS (NO MID-WORD BREAKS / NO ORPHAN CHARS / NO OVERFLOW) ----------
+def _load_font_size(path: str, size: int) -> ImageFont.FreeTypeFont:
+    try:
+        return ImageFont.truetype(path, max(14, size))
+    except OSError:
+        return ImageFont.load_default()
+
+
+def wrap_text_to_width(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: ImageFont.FreeTypeFont,
+    max_width: int,
+) -> list[str]:
+    """Wraps text strictly on word boundaries so words never split mid-word."""
+    words = text.strip().split()
+    if not words:
+        return []
+    lines: list[str] = []
+    current = words[0]
+    for word in words[1:]:
+        candidate = f"{current} {word}"
+        bbox = draw.textbbox((0, 0), candidate, font=font)
+        if (bbox[2] - bbox[0]) <= max_width:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+    lines.append(current)
+    return lines
+
+
+def fit_single_line(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font_path: str,
+    start_size: int,
+    min_size: int,
+    max_width: int,
+) -> ImageFont.FreeTypeFont:
+    """Shrinks font size until a single line fits cleanly inside max_width."""
+    text = text.strip()
+    if not text:
+        return _load_font_size(font_path, min_size)
+    for size in range(start_size, min_size - 1, -2):
+        font = _load_font_size(font_path, size)
+        bbox = draw.textbbox((0, 0), text, font=font)
+        if (bbox[2] - bbox[0]) <= max_width:
+            return font
+    return _load_font_size(font_path, min_size)
+
+
+def fit_text_block(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font_path: str,
+    start_size: int,
+    min_size: int,
+    max_width: int,
+    max_height: int | None = None,
+    max_lines: int = 3,
+    line_spacing: int = 10,
+) -> tuple[ImageFont.FreeTypeFont, str]:
+    """
+    Shrinks font size until the text fits cleanly within max_width / max_height / max_lines
+    with zero mid-word breaks or single-character wraps.
+    """
+    text = text.strip()
+    if not text:
+        return _load_font_size(font_path, min_size), ""
+
+    for size in range(start_size, min_size - 1, -2):
+        font = _load_font_size(font_path, size)
+        lines = wrap_text_to_width(draw, text, font, max_width)
+        if len(lines) > max_lines:
+            continue
+        if any(
+            (draw.textbbox((0, 0), line, font=font)[2] - draw.textbbox((0, 0), line, font=font)[0]) > max_width
+            for line in lines
+        ):
+            continue
+        joined = "\n".join(lines)
+        if max_height is not None:
+            bbox = draw.multiline_textbbox((0, 0), joined, font=font, spacing=line_spacing)
+            if (bbox[3] - bbox[1]) > max_height:
+                continue
+        return font, joined
+
+    font = _load_font_size(font_path, min_size)
+    lines = wrap_text_to_width(draw, text, font, max_width)
+    return font, "\n".join(lines[:max_lines])
 
 
 def build_slide_image(
@@ -991,9 +1084,9 @@ def build_slide_image(
     accent2_rgb = hex_to_rgb(theme["accent2"])
     alt_accent_rgb = hex_to_rgb(theme2["accent"])
 
-    headline = slide_data["headline"]
-    subtext = slide_data["subtext"]
-    hero_stat = str(slide_data.get("hero_stat", ""))[:12]
+    headline = slide_data["headline"].strip()
+    subtext = slide_data["subtext"].strip()
+    hero_stat = str(slide_data.get("hero_stat", "")).strip()
     bars = slide_data.get("bars") or []
 
     img_path = OUT_DIR / f"slide_{idx:02d}.png"
@@ -1028,11 +1121,13 @@ def build_slide_image(
             radius=64,
             fill=accent_rgb + (255,),
         )
+        cta_text = "FOLLOW FOR MORE"
+        cta_font = fit_single_line(draw, cta_text, FONT_BOLD_PATH, 42, 24, btn_w - 80)
         draw.text(
             (WIDTH // 2, HEIGHT // 2),
-            "FOLLOW FOR MORE",
+            cta_text,
             fill=base_rgb + (255,),
-            font=fonts["cta"],
+            font=cta_font,
             anchor="mm",
         )
         img.convert("RGB").save(img_path, format="PNG")
@@ -1044,23 +1139,24 @@ def build_slide_image(
     draw.rectangle([0, 0, top_fill, 10], fill=accent_rgb + (255,))
     draw.rectangle([SAFE_X, HEIGHT - SAFE_BOTTOM + 40, WIDTH - SAFE_X, HEIGHT - SAFE_BOTTOM + 44], fill=accent_rgb + (90,))
 
-    # --- TOP-LEFT CATEGORY PILL BADGE (NO LOGOS OR SLIDE NUMBERS) ---
+    # --- TOP-LEFT CATEGORY PILL BADGE (AUTO-FIT, NO LOGOS OR SLIDE NUMBERS) ---
     pill_y = SAFE_TOP
     pill_label = topic_label
-    pill_w = max(390, len(pill_label) * 18 + 60)
+    pill_font = fit_single_line(draw, pill_label, FONT_BOLD_PATH, 24, 16, CONTENT_W - 64)
+    pb = draw.textbbox((0, 0), pill_label, font=pill_font)
+    pill_w = min(CONTENT_W, max(360, (pb[2] - pb[0]) + 64))
     draw.rounded_rectangle(
-        [SAFE_X, pill_y, min(WIDTH - SAFE_X, SAFE_X + pill_w), pill_y + 54],
+        [SAFE_X, pill_y, SAFE_X + pill_w, pill_y + 54],
         radius=27,
         fill=card_rgb + (235,),
         outline=accent_rgb + (240,),
         width=2,
     )
-    pill_center_x = (SAFE_X + min(WIDTH - SAFE_X, SAFE_X + pill_w)) // 2
     draw.text(
-        (pill_center_x, pill_y + 27),
+        (SAFE_X + pill_w // 2, pill_y + 27),
         pill_label,
         fill=accent_rgb + (255,),
-        font=fonts["badge"],
+        font=pill_font,
         anchor="mm",
     )
 
@@ -1074,32 +1170,38 @@ def build_slide_image(
             title_display = "LEGENDARY GOALSCORERS"
         else:
             title_display = headline.upper()
-        title_text = "\n".join(textwrap.wrap(title_display, width=10))
+
+        title_font, title_text = fit_text_block(
+            draw, title_display, FONT_BOLD_PATH, 96, 48, CONTENT_W, max_height=340, max_lines=3, line_spacing=16
+        )
         title_y = int(HEIGHT * 0.34)
         draw.line([(SAFE_X + 60, title_y - 44), (WIDTH - SAFE_X - 60, title_y - 44)], fill=accent_rgb + (120,), width=2)
         draw.multiline_text(
             (WIDTH // 2, title_y),
             title_text,
             fill=(255, 255, 255),
-            font=fonts["hero_xl"],
-            spacing=18,
+            font=title_font,
+            spacing=16,
             anchor="ma",
             align="center",
         )
-        tb = draw.multiline_textbbox((WIDTH // 2, title_y), title_text, font=fonts["hero_xl"], spacing=18, anchor="ma", align="center")
+        tb = draw.multiline_textbbox((WIDTH // 2, title_y), title_text, font=title_font, spacing=16, anchor="ma", align="center")
         div_y = tb[3] + 44
         if is_this_or_that:
             draw.rounded_rectangle([WIDTH // 2 - 140, div_y, WIDTH // 2 - 6, div_y + 10], radius=5, fill=accent_rgb + (255,))
             draw.rounded_rectangle([WIDTH // 2 + 6, div_y, WIDTH // 2 + 140, div_y + 10], radius=5, fill=alt_accent_rgb + (255,))
         else:
             draw.rounded_rectangle([WIDTH // 2 - 110, div_y, WIDTH // 2 + 110, div_y + 10], radius=5, fill=accent_rgb + (255,))
-        wrapped_sub = "\n".join(textwrap.wrap(subtext, width=28))
+
+        sub_font, wrapped_sub = fit_text_block(
+            draw, subtext, FONT_REG_PATH, 38, 22, CONTENT_W - 40, max_height=180, max_lines=3, line_spacing=12
+        )
         draw.multiline_text(
             (WIDTH // 2, div_y + 52),
             wrapped_sub,
             fill=accent2_rgb,
-            font=fonts["sub"],
-            spacing=14,
+            font=sub_font,
+            spacing=12,
             anchor="ma",
             align="center",
         )
@@ -1108,8 +1210,10 @@ def build_slide_image(
 
     # --- CONTENT SLIDES (2 to SLIDE_COUNT-1) ---
     head_y = pill_y + 96
-    head_font = fonts["hero_xl"] if layout == "editorial_spotlight_list" else fonts["head"]
-    wrapped_head = "\n".join(textwrap.wrap(headline.upper(), width=12 if layout == "editorial_spotlight_list" else 14))
+    head_start = 96 if layout == "editorial_spotlight_list" else 72
+    head_font, wrapped_head = fit_text_block(
+        draw, headline.upper(), FONT_BOLD_PATH, head_start, 36, CONTENT_W, max_height=220, max_lines=2, line_spacing=10
+    )
     draw.multiline_text((SAFE_X, head_y), wrapped_head, fill=(255, 255, 255), font=head_font, spacing=10)
 
     bbox = draw.multiline_textbbox((SAFE_X, head_y), wrapped_head, font=head_font, spacing=10)
@@ -1117,7 +1221,6 @@ def build_slide_image(
     draw.rounded_rectangle([SAFE_X, bar_y, SAFE_X + 140, bar_y + 8], radius=4, fill=accent_rgb + (255,))
 
     card_top = bar_y + 40
-    wrapped_sub = "\n".join(textwrap.wrap(subtext, width=32))
 
     if layout == "artist_songs_list":
         songs = bars[:5] if bars else [{"label": headline}]
@@ -1134,8 +1237,9 @@ def build_slide_image(
             ry = card_top + 24 + b_i * row_h
             cy = ry + row_h // 2
             draw.ellipse([SAFE_X + 42, cy - 7, SAFE_X + 56, cy + 7], fill=accent_rgb + (255,))
-            song_title = str(item.get("label", ""))[:28].upper()
-            draw.text((SAFE_X + 82, cy), song_title, fill=(255, 255, 255), font=fonts["song"], anchor="lm")
+            song_title = str(item.get("label", "")).strip().upper()
+            song_font = fit_single_line(draw, song_title, FONT_BOLD_PATH, 32, 18, CONTENT_W - 122)
+            draw.text((SAFE_X + 82, cy), song_title, fill=(255, 255, 255), font=song_font, anchor="lm")
             if b_i < len(songs) - 1:
                 draw.line([(SAFE_X + 40, ry + row_h - 4), (WIDTH - SAFE_X - 40, ry + row_h - 4)], fill=(255, 255, 255, 28), width=1)
         sub_y = None
@@ -1147,6 +1251,7 @@ def build_slide_image(
         spine_x = WIDTH // 2
         row_step = 94
         spine_bottom = min(spine_top + max(1, len(items) - 1) * row_step, HEIGHT - SAFE_BOTTOM - 170)
+        half_col_w = (CONTENT_W // 2) - 56
 
         draw.line([(spine_x, spine_top), (spine_x, spine_bottom)], fill=accent_rgb + (190,), width=3)
         for b_i, item in enumerate(items):
@@ -1154,16 +1259,18 @@ def build_slide_image(
             if ny > spine_bottom + 20:
                 break
             draw.ellipse([spine_x - 10, ny - 10, spine_x + 10, ny + 10], fill=accent_rgb + (255,), outline=(255, 255, 255, 230), width=2)
-            lbl = str(item.get("label", ""))[:18].upper()
-            val = str(item.get("value", ""))[:10].upper()
+            lbl = str(item.get("label", "")).strip().upper()
+            val = str(item.get("value", "")).strip().upper()
+            val_font = fit_single_line(draw, val, FONT_BOLD_PATH, 30, 16, half_col_w)
+            lbl_font = fit_single_line(draw, lbl, FONT_REG_PATH, 26, 15, half_col_w)
             if b_i % 2 == 0:
                 draw.line([(spine_x - 12, ny), (spine_x - 36, ny)], fill=accent_rgb + (140,), width=2)
-                draw.text((spine_x - 48, ny - 14), val, fill=accent_rgb + (255,), font=fonts["timeline_val"], anchor="rm")
-                draw.text((spine_x - 48, ny + 20), lbl, fill=(255, 255, 255, 235), font=fonts["timeline_lbl"], anchor="rm")
+                draw.text((spine_x - 48, ny - 14), val, fill=accent_rgb + (255,), font=val_font, anchor="rm")
+                draw.text((spine_x - 48, ny + 20), lbl, fill=(255, 255, 255, 235), font=lbl_font, anchor="rm")
             else:
                 draw.line([(spine_x + 12, ny), (spine_x + 36, ny)], fill=accent_rgb + (140,), width=2)
-                draw.text((spine_x + 48, ny - 14), val, fill=accent_rgb + (255,), font=fonts["timeline_val"], anchor="lm")
-                draw.text((spine_x + 48, ny + 20), lbl, fill=(255, 255, 255, 235), font=fonts["timeline_lbl"], anchor="lm")
+                draw.text((spine_x + 48, ny - 14), val, fill=accent_rgb + (255,), font=val_font, anchor="lm")
+                draw.text((spine_x + 48, ny + 20), lbl, fill=(255, 255, 255, 235), font=lbl_font, anchor="lm")
 
         rule_bottom = spine_bottom + 54
         draw.line([(SAFE_X, rule_bottom), (WIDTH - SAFE_X, rule_bottom)], fill=accent_rgb + (135,), width=2)
@@ -1172,6 +1279,7 @@ def build_slide_image(
     elif layout == "diagonal_vs_split":
         split_h = 560
         split_bottom = min(card_top + split_h, HEIGHT - SAFE_BOTTOM - 125)
+        half_w = int(CONTENT_W * 0.56)
 
         draw.rounded_rectangle([SAFE_X - 4, card_top - 4, WIDTH - SAFE_X + 4, split_bottom + 4], radius=30, fill=(255, 255, 255, 10))
         draw.polygon([(SAFE_X, card_top), (WIDTH - SAFE_X, card_top), (SAFE_X, split_bottom)], fill=accent_rgb + (46,))
@@ -1179,20 +1287,24 @@ def build_slide_image(
         draw.line([(SAFE_X, split_bottom), (WIDTH - SAFE_X, card_top)], fill=(255, 255, 255, 215), width=5)
         draw.rounded_rectangle([SAFE_X, card_top, WIDTH - SAFE_X, split_bottom], radius=28, outline=accent_rgb + (195,), width=2)
 
-        left_lbl = str(bars[0]["label"])[:18].upper() if len(bars) >= 1 else "PLAYER ONE"
-        left_val = str(bars[0]["value"])[:14].upper() if len(bars) >= 1 else (hero_stat or "STAR")
-        right_lbl = str(bars[1]["label"])[:18].upper() if len(bars) >= 2 else "PLAYER TWO"
-        right_val = str(bars[1]["value"])[:14].upper() if len(bars) >= 2 else "STAR"
+        left_lbl = str(bars[0]["label"]).strip().upper() if len(bars) >= 1 else "PLAYER ONE"
+        left_val = str(bars[0]["value"]).strip().upper() if len(bars) >= 1 else (hero_stat or "STAR").upper()
+        right_lbl = str(bars[1]["label"]).strip().upper() if len(bars) >= 2 else "PLAYER TWO"
+        right_val = str(bars[1]["value"]).strip().upper() if len(bars) >= 2 else "STAR"
 
         draw.rounded_rectangle([SAFE_X + 34, card_top + 34, SAFE_X + 190, card_top + 76], radius=21, fill=card_rgb + (235,), outline=accent_rgb + (220,), width=2)
         draw.text((SAFE_X + 112, card_top + 55), "PLAYER A", fill=accent_rgb + (255,), font=fonts["badge"], anchor="mm")
-        draw.multiline_text((SAFE_X + 36, card_top + 96), "\n".join(textwrap.wrap(left_lbl, width=14)), fill=(255, 255, 255), font=fonts["vs_name"], spacing=6)
-        draw.text((SAFE_X + 36, card_top + 204), left_val, fill=accent_rgb + (255,), font=fonts["vs_stat"], anchor="lm")
+        left_font, left_wrapped = fit_text_block(draw, left_lbl, FONT_BOLD_PATH, 42, 22, half_w, max_lines=2, line_spacing=6)
+        draw.multiline_text((SAFE_X + 36, card_top + 96), left_wrapped, fill=(255, 255, 255), font=left_font, spacing=6)
+        left_val_font = fit_single_line(draw, left_val, FONT_BOLD_PATH, 30, 18, half_w)
+        draw.text((SAFE_X + 36, card_top + 210), left_val, fill=accent_rgb + (255,), font=left_val_font, anchor="lm")
 
         draw.rounded_rectangle([WIDTH - SAFE_X - 190, split_bottom - 76, WIDTH - SAFE_X - 34, split_bottom - 34], radius=21, fill=card_rgb + (235,), outline=alt_accent_rgb + (220,), width=2)
         draw.text((WIDTH - SAFE_X - 112, split_bottom - 55), "PLAYER B", fill=alt_accent_rgb + (255,), font=fonts["badge"], anchor="mm")
-        draw.text((WIDTH - SAFE_X - 36, split_bottom - 204), right_val, fill=alt_accent_rgb + (255,), font=fonts["vs_stat"], anchor="rm")
-        draw.multiline_text((WIDTH - SAFE_X - 36, split_bottom - 170), "\n".join(textwrap.wrap(right_lbl, width=14)), fill=(255, 255, 255), font=fonts["vs_name"], spacing=6, anchor="ra", align="right")
+        right_val_font = fit_single_line(draw, right_val, FONT_BOLD_PATH, 30, 18, half_w)
+        draw.text((WIDTH - SAFE_X - 36, split_bottom - 210), right_val, fill=alt_accent_rgb + (255,), font=right_val_font, anchor="rm")
+        right_font, right_wrapped = fit_text_block(draw, right_lbl, FONT_BOLD_PATH, 42, 22, half_w, max_lines=2, line_spacing=6)
+        draw.multiline_text((WIDTH - SAFE_X - 36, split_bottom - 170), right_wrapped, fill=(255, 255, 255), font=right_font, spacing=6, anchor="ra", align="right")
 
         cx, cy = WIDTH // 2, (card_top + split_bottom) // 2
         draw.ellipse([cx - 82, cy - 82, cx + 82, cy + 82], fill=(255, 255, 255, 26))
@@ -1206,8 +1318,8 @@ def build_slide_image(
         rows = bars[:5] if bars else [{"label": headline, "value": hero_stat}]
         row_h = 84
         for item in rows:
-            raw_lbl = str(item.get("label", ""))[:22].upper()
-            val = str(item.get("value", ""))[:9].upper()
+            raw_lbl = str(item.get("label", "")).strip().upper()
+            val = str(item.get("value", "")).strip().upper()
             if " VS " in raw_lbl:
                 home, away = raw_lbl.split(" VS ", 1)
             else:
@@ -1217,12 +1329,17 @@ def build_slide_image(
             box_w = 152
             cx = WIDTH // 2
             draw.rounded_rectangle([cx - box_w // 2, row_y + 12, cx + box_w // 2, row_y + row_h - 12], radius=10, fill=accent_rgb + (235,))
-            draw.text((cx, row_y + row_h // 2), val, fill=base_rgb + (255,), font=fonts["label"], anchor="mm")
+            val_font = fit_single_line(draw, val, FONT_BOLD_PATH, 28, 15, box_w - 20)
+            draw.text((cx, row_y + row_h // 2), val, fill=base_rgb + (255,), font=val_font, anchor="mm")
+            side_w = (cx - box_w // 2) - SAFE_X - 36
             if away:
-                draw.text((cx - box_w // 2 - 20, row_y + row_h // 2), home[:10], fill=(255, 255, 255), font=fonts["label"], anchor="rm")
-                draw.text((cx + box_w // 2 + 20, row_y + row_h // 2), away[:10], fill=(255, 255, 255), font=fonts["label"], anchor="lm")
+                home_font = fit_single_line(draw, home, FONT_BOLD_PATH, 26, 15, side_w)
+                away_font = fit_single_line(draw, away, FONT_BOLD_PATH, 26, 15, side_w)
+                draw.text((cx - box_w // 2 - 20, row_y + row_h // 2), home, fill=(255, 255, 255), font=home_font, anchor="rm")
+                draw.text((cx + box_w // 2 + 20, row_y + row_h // 2), away, fill=(255, 255, 255), font=away_font, anchor="lm")
             else:
-                draw.text((SAFE_X + 26, row_y + row_h // 2), home[:14], fill=(255, 255, 255), font=fonts["label"], anchor="lm")
+                home_font = fit_single_line(draw, home, FONT_BOLD_PATH, 26, 15, side_w)
+                draw.text((SAFE_X + 26, row_y + row_h // 2), home, fill=(255, 255, 255), font=home_font, anchor="lm")
             row_y += row_h + 16
         sub_y = row_y + 18
 
@@ -1233,9 +1350,15 @@ def build_slide_image(
         draw.rounded_rectangle([SAFE_X, card_top, WIDTH - SAFE_X, card_bottom], radius=24, fill=card_rgb + (215,), outline=accent_rgb + (185,), width=2)
         for b_i, item in enumerate(items):
             ry = card_top + 20 + b_i * row_h
+            lbl_text = str(item.get("label", "")).strip().upper()
+            val_text = str(item.get("value", "")).strip().upper()
+            val_w = 180 if val_text else 0
+            lbl_font = fit_single_line(draw, lbl_text, FONT_BOLD_PATH, 28, 16, CONTENT_W - 130 - val_w)
+            val_font = fit_single_line(draw, val_text, FONT_BOLD_PATH, 28, 16, 170)
             draw.text((SAFE_X + 34, ry + 36), f"{b_i + 1}.", fill=accent_rgb + (255,), font=fonts["label"], anchor="lm")
-            draw.text((SAFE_X + 84, ry + 36), str(item.get("label", ""))[:20].upper(), fill=(255, 255, 255), font=fonts["label"], anchor="lm")
-            draw.text((WIDTH - SAFE_X - 30, ry + 36), str(item.get("value", ""))[:9].upper(), fill=accent2_rgb + (235,), font=fonts["label"], anchor="rm")
+            draw.text((SAFE_X + 84, ry + 36), lbl_text, fill=(255, 255, 255), font=lbl_font, anchor="lm")
+            if val_text:
+                draw.text((WIDTH - SAFE_X - 30, ry + 36), val_text, fill=accent2_rgb + (235,), font=val_font, anchor="rm")
             if b_i < len(items) - 1:
                 draw.line([(SAFE_X + 30, ry + row_h - 6), (WIDTH - SAFE_X - 30, ry + row_h - 6)], fill=(255, 255, 255, 28), width=1)
         sub_y = card_bottom + 34
@@ -1246,9 +1369,15 @@ def build_slide_image(
         draw.rounded_rectangle([SAFE_X - 10, card_top - 10, WIDTH - SAFE_X + 10, frame_bottom + 10], radius=30, fill=(255, 255, 255, 10), outline=accent_rgb + (155,), width=2)
         ry = card_top + 12
         for item in items:
+            lbl_text = str(item.get("label", "")).strip().upper()
+            val_text = str(item.get("value", "")).strip().upper()
+            val_w = 180 if val_text else 0
+            lbl_font = fit_single_line(draw, lbl_text, FONT_BOLD_PATH, 28, 16, CONTENT_W - 100 - val_w)
+            val_font = fit_single_line(draw, val_text, FONT_BOLD_PATH, 28, 16, 170)
             draw.rounded_rectangle([SAFE_X + 12, ry, WIDTH - SAFE_X - 12, ry + 72], radius=36, fill=card_rgb + (225,), outline=(255, 255, 255, 45), width=1)
-            draw.text((SAFE_X + 44, ry + 36), str(item.get("label", ""))[:20].upper(), fill=(255, 255, 255), font=fonts["label"], anchor="lm")
-            draw.text((WIDTH - SAFE_X - 44, ry + 36), str(item.get("value", ""))[:9].upper(), fill=accent_rgb + (255,), font=fonts["label"], anchor="rm")
+            draw.text((SAFE_X + 44, ry + 36), lbl_text, fill=(255, 255, 255), font=lbl_font, anchor="lm")
+            if val_text:
+                draw.text((WIDTH - SAFE_X - 44, ry + 36), val_text, fill=accent_rgb + (255,), font=val_font, anchor="rm")
             ry += 88
         sub_y = frame_bottom + 34
 
@@ -1258,11 +1387,15 @@ def build_slide_image(
         row_h = (card_bottom - card_top - 60) // len(bars[:3])
         for b_i, item in enumerate(bars[:3]):
             ry = card_top + 40 + b_i * row_h
-            lbl = f"{b_i + 1}. {str(item.get('label', ''))[:16].upper()}"
-            val = str(item.get("value", ""))[:10].upper()
+            lbl = f"{b_i + 1}. {str(item.get('label', '')).strip().upper()}"
+            val = str(item.get("value", "")).strip().upper()
             pct = max(20, min(100, int(item.get("percent", 75))))
-            draw.text((SAFE_X + 36, ry), lbl, fill=(255, 255, 255), font=fonts["label"], anchor="lm")
-            draw.text((WIDTH - SAFE_X - 36, ry), val, fill=accent_rgb + (255,), font=fonts["label"], anchor="rm")
+            val_w = 180 if val else 0
+            lbl_font = fit_single_line(draw, lbl, FONT_BOLD_PATH, 28, 16, CONTENT_W - 88 - val_w)
+            val_font = fit_single_line(draw, val, FONT_BOLD_PATH, 28, 16, 170)
+            draw.text((SAFE_X + 36, ry), lbl, fill=(255, 255, 255), font=lbl_font, anchor="lm")
+            if val:
+                draw.text((WIDTH - SAFE_X - 36, ry), val, fill=accent_rgb + (255,), font=val_font, anchor="rm")
             track_y = ry + 32
             track_w = CONTENT_W - 72
             fill_w = int(track_w * (pct / 100.0))
@@ -1291,9 +1424,15 @@ def build_slide_image(
             if layout == "fixture_list":
                 draw.rectangle([SAFE_X, row_y, SAFE_X + 10, row_y + 120], fill=accent_rgb + (255,))
             tag = f"#{b_i + 1}" if layout == "chart_countdown" else f"0{b_i + 1}"
+            lbl_text = str(item.get("label", "")).strip().upper()
+            val_text = str(item.get("value", "")).strip().upper()
+            val_w = 180 if val_text else 0
+            lbl_font = fit_single_line(draw, lbl_text, FONT_BOLD_PATH, 28, 16, CONTENT_W - 200 - val_w)
+            val_font = fit_single_line(draw, val_text, FONT_BOLD_PATH, 28, 16, 170)
             draw.text((SAFE_X + 44, row_y + 60), tag, fill=accent_rgb + (255,), font=fonts["num"], anchor="lm")
-            draw.text((SAFE_X + 148, row_y + 60), str(item.get("label", ""))[:19].upper(), fill=(255, 255, 255), font=fonts["label"], anchor="lm")
-            draw.text((WIDTH - SAFE_X - 36, row_y + 60), str(item.get("value", ""))[:10].upper(), fill=accent2_rgb + (235,), font=fonts["label"], anchor="rm")
+            draw.text((SAFE_X + 148, row_y + 60), lbl_text, fill=(255, 255, 255), font=lbl_font, anchor="lm")
+            if val_text:
+                draw.text((WIDTH - SAFE_X - 36, row_y + 60), val_text, fill=accent2_rgb + (235,), font=val_font, anchor="rm")
             row_y += 144
         sub_y = row_y + 24
 
@@ -1301,19 +1440,24 @@ def build_slide_image(
         box_w = (CONTENT_W - 28) // 2
         card_h = 300
         rad = 12 if layout == "tactical_split" else 28
-        left_val = str(bars[0]["value"]) if len(bars) >= 1 else hero_stat
-        left_lbl = str(bars[0]["label"])[:14].upper() if len(bars) >= 1 else cfg["label"]
-        right_val = str(bars[1]["value"]) if len(bars) >= 2 else "STAT"
-        right_lbl = str(bars[1]["label"])[:14].upper() if len(bars) >= 2 else "RANK"
+        left_val = (str(bars[0]["value"]).strip() if len(bars) >= 1 else hero_stat).upper()
+        left_lbl = (str(bars[0]["label"]).strip() if len(bars) >= 1 else cfg["label"]).upper()
+        right_val = (str(bars[1]["value"]).strip() if len(bars) >= 2 else "STAT").upper()
+        right_lbl = (str(bars[1]["label"]).strip() if len(bars) >= 2 else "RANK").upper()
+
+        left_val_font = fit_single_line(draw, left_val, FONT_BOLD_PATH, 50, 22, box_w - 40)
+        left_lbl_font = fit_single_line(draw, left_lbl, FONT_BOLD_PATH, 24, 15, box_w - 36)
+        right_val_font = fit_single_line(draw, right_val, FONT_BOLD_PATH, 50, 22, box_w - 40)
+        right_lbl_font = fit_single_line(draw, right_lbl, FONT_BOLD_PATH, 24, 15, box_w - 36)
 
         draw.rounded_rectangle([SAFE_X, card_top, SAFE_X + box_w, card_top + card_h], radius=rad, fill=card_rgb + (215,), outline=accent_rgb + (185,), width=2)
-        draw.text((SAFE_X + box_w // 2, card_top + 115), left_val.upper(), fill=accent_rgb + (255,), font=fonts["num"], anchor="mm")
-        draw.text((SAFE_X + box_w // 2, card_top + 210), left_lbl, fill=accent2_rgb + (220,), font=fonts["badge"], anchor="mm")
+        draw.text((SAFE_X + box_w // 2, card_top + 115), left_val, fill=accent_rgb + (255,), font=left_val_font, anchor="mm")
+        draw.text((SAFE_X + box_w // 2, card_top + 210), left_lbl, fill=accent2_rgb + (220,), font=left_lbl_font, anchor="mm")
 
         rx = SAFE_X + box_w + 28
         draw.rounded_rectangle([rx, card_top, rx + box_w, card_top + card_h], radius=rad, fill=card_rgb + (215,), outline=(255, 255, 255, 70), width=2)
-        draw.text((rx + box_w // 2, card_top + 115), right_val.upper(), fill=(255, 255, 255), font=fonts["num"], anchor="mm")
-        draw.text((rx + box_w // 2, card_top + 210), right_lbl, fill=accent2_rgb + (220,), font=fonts["badge"], anchor="mm")
+        draw.text((rx + box_w // 2, card_top + 115), right_val, fill=(255, 255, 255), font=right_val_font, anchor="mm")
+        draw.text((rx + box_w // 2, card_top + 210), right_lbl, fill=accent2_rgb + (220,), font=right_lbl_font, anchor="mm")
         sub_y = card_top + card_h + 52
 
     else:
@@ -1326,12 +1470,17 @@ def build_slide_image(
         elif layout == "stage_spotlight":
             draw.line([(SAFE_X + 60, card_top + 36), (WIDTH - SAFE_X - 60, card_top + 36)], fill=accent_rgb + (180,), width=4)
             draw.line([(SAFE_X + 60, card_top + card_h - 36), (WIDTH - SAFE_X - 60, card_top + card_h - 36)], fill=accent_rgb + (180,), width=4)
-        hero_font = fonts["hero"] if len(hero_stat) <= 8 else fonts["num"]
-        draw.text((WIDTH // 2, card_top + card_h // 2), (hero_stat or "FACT").upper(), fill=accent_rgb + (255,), font=hero_font, anchor="mm")
+        hero_display = (hero_stat or "FACT").upper()
+        hero_font = fit_single_line(draw, hero_display, FONT_BOLD_PATH, 118, 34, CONTENT_W - 80)
+        draw.text((WIDTH // 2, card_top + card_h // 2), hero_display, fill=accent_rgb + (255,), font=hero_font, anchor="mm")
         sub_y = card_top + card_h + 52
 
-    if sub_y is not None and wrapped_sub.strip():
-        draw.multiline_text((SAFE_X, min(sub_y, HEIGHT - SAFE_BOTTOM - 115)), wrapped_sub, fill=accent2_rgb, font=fonts["sub"], spacing=12)
+    if sub_y is not None and subtext:
+        max_sub_h = max(60, (HEIGHT - SAFE_BOTTOM) - sub_y - 24)
+        sub_font, fitted_sub = fit_text_block(
+            draw, subtext, FONT_REG_PATH, 38, 20, CONTENT_W, max_height=max_sub_h, max_lines=3, line_spacing=10
+        )
+        draw.multiline_text((SAFE_X, sub_y), fitted_sub, fill=accent2_rgb, font=sub_font, spacing=10)
 
     img.convert("RGB").save(img_path, format="PNG")
     return img_path
@@ -1462,8 +1611,11 @@ if __name__ == "__main__":
         textures.append(textures.pop(0))
     history["last_design_combo"] = f"{themes[0]['name']}|{textures[0]}"
 
-    # Prevent repeating the previous layout
-    available_layouts = [l for l in layouts if l != history.get("last_layout")]
+    # Prevent repeating the previous layout (and double-ensure diagonal_vs_split is only for THIS OR THAT)
+    available_layouts = [
+        l for l in layouts
+        if l != history.get("last_layout") and (is_this_or_that or l != "diagonal_vs_split")
+    ]
     random.shuffle(available_layouts)
     history["last_layout"] = available_layouts[0]
     save_history(history)
