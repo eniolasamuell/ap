@@ -27,10 +27,10 @@ SOUNDS_DIR = Path("assets/sounds")
 HISTORY_FILE = Path("post_history.json")
 
 SLIDE_COUNT = 14
-TITLE_SLIDE_DURATION = 2.0    # Slide 1 (Title): 2.0 seconds
-SLIDE_DURATION = 5         # Slides 2-6 (Content): 5 seconds each
-CLOSING_SLIDE_DURATION = 2.25  # Slide 7 (Closing): 2.25 seconds
-TRANSITION_DUR = 0.25         # 6 transitions x 0.25s = 1.5s overlap -> 61.0s total (1:01)
+TITLE_SLIDE_DURATION = 2.0     # Slide 1 (Title): 2.0 seconds
+SLIDE_DURATION = 5.0           # Slides 2-13 (Content): 5.0 seconds each
+CLOSING_SLIDE_DURATION = 2.25  # Slide 14 (Closing): 2.25 seconds
+TRANSITION_DUR = 0.25          # 13 transitions x 0.25s = 3.25s overlap -> 61.0s total (1:01)
 FPS = 30
 WIDTH, HEIGHT = 1080, 1920
 
@@ -510,103 +510,110 @@ def generate_verified_plan(
     today_str = NOW_WAT.strftime("%A, %B %d, %Y at %I:%M %p WAT")
     recent_topics_str = ", ".join(history.get("used_topics", [])[-25:]) or "None"
 
+    content_count = SLIDE_COUNT - 2          # 12 content slides when SLIDE_COUNT = 14
+    last_content_slide = SLIDE_COUNT - 1     # Slide 13 when SLIDE_COUNT = 14
+
     picked_artists: list[str] = []
     picked_vs: list[tuple[str, str]] = []
     picked_trivia: list[str] = []
     picked_goalscorers: list[str] = []
 
     if is_this_or_that:
-        picked_vs = pick_fresh_vs_pairs(FOOTBALL_PLAYERS, 5, history["vs_pairs"])
+        picked_vs = pick_fresh_vs_pairs(FOOTBALL_PLAYERS, content_count, history["vs_pairs"])
         matchup_lines = "\n".join(
             [f"- Slide {i + 2}: {a} VS {b}" for i, (a, b) in enumerate(picked_vs)]
         )
         special_instruction = (
             "SPECIAL FOOTBALL 'THIS OR THAT' EDITION — FOOTBALLER VS FOOTBALLER ONLY:\n"
-            "- Use THESE EXACT 5 FRESH MATCHUPS (do NOT repeat or substitute other players):\n"
+            f"- Use THESE EXACT {content_count} FRESH MATCHUPS (do NOT repeat or substitute other players):\n"
             f"{matchup_lines}\n"
             "- Slide 1 (TITLE SLIDE) MUST have headline='THIS OR THAT' and a short engaging subtitle.\n"
             "- SPELLING CHECK: Double-check every single footballer's full name spelling.\n"
             "- Keep both players respected and strictly factual.\n"
-            "- For each content slide (slides 2-6), put the two opposing footballers as the first two items in `bars`: "
+            f"- For each content slide (slides 2-{last_content_slide}), put the two opposing footballers as the first two items in `bars`: "
             "item 0 = Player A (label = exact spelled footballer name; value = short verified stat), "
             "item 1 = Player B (label = exact spelled footballer name; value = short verified stat)."
         )
     elif music_mode == "artists_to_listen":
         pool = AFROBEATS_ARTISTS if category == "afrobeats" else GLOBAL_MUSIC_ARTISTS
-        picked_artists = pick_fresh_items(pool, 5, history["artists"])
+        picked_artists = pick_fresh_items(pool, content_count, history["artists"])
         artist_lines = "\n".join([f"- Slide {i + 2}: {artist}" for i, artist in enumerate(picked_artists)])
         special_instruction = (
             "MUSIC EDITION — TOP ARTIST AND SOME OF THEIR TOP SONGS:\n"
             "- Slide 1 (TITLE SLIDE): headline='TOP ARTISTS & SONGS' with a short subtitle.\n"
-            "- Slides 2 to 6: Feature THESE EXACT 5 DIFFERENT ARTISTS (one per slide, DO NOT swap them out):\n"
+            f"- Slides 2 to {last_content_slide}: Feature THESE EXACT {content_count} DIFFERENT ARTISTS (one per slide, DO NOT swap them out):\n"
             f"{artist_lines}\n"
-            "- On each content slide (slides 2 to 6), `headline` MUST be the exact spelled artist stage name.\n"
-            "- Set `subtext` to an EMPTY STRING '' on slides 2 to 6.\n"
+            f"- On each content slide (slides 2 to {last_content_slide}), `headline` MUST be the exact spelled artist stage name.\n"
+            f"- Set `subtext` to an EMPTY STRING '' on slides 2 to {last_content_slide}.\n"
             "- In `bars`, list EXACTLY 5 real, verified top songs by that EXACT artist (UNORDERED — no numbers, years, or chart positions; set label = exact song title, value = '')."
         )
     elif music_mode == "music_trivia":
         pool = AFROBEATS_ARTISTS if category == "afrobeats" else GLOBAL_MUSIC_ARTISTS
-        picked_trivia = pick_fresh_items(pool, 3, history["trivia_artists"])
-        a1, a2, a3 = picked_trivia[0], picked_trivia[1], picked_trivia[2]
-        l1, l2, l3 = a1[0].upper(), a2[0].upper(), a3[0].upper()
+        rounds = content_count // 2
+        picked_trivia = pick_fresh_items(pool, rounds, history["trivia_artists"])
+        round_lines = []
+        for r_i, artist in enumerate(picked_trivia):
+            letter = artist[0].upper()
+            q_slide = 2 + (r_i * 2)
+            a_slide = q_slide + 1
+            round_lines.append(
+                f"- Slide {q_slide} (Round {r_i + 1} Question): headline='STARTS WITH {letter}', hero_stat='{letter}', subtext='Name an artist whose stage name starts with {letter}.'\n"
+                f"- Slide {a_slide} (Round {r_i + 1} Answer): headline='ANSWER: {artist.upper()}', hero_stat='{artist.upper()}', subtext='One short verified fact about {artist}.'"
+            )
         special_instruction = (
             "MUSIC TRIVIA EDITION — ARTIST STAGE NAME LETTER CHALLENGE:\n"
             "- Slide 1 (TITLE SLIDE): headline='MUSIC TRIVIA' and subtext='Name an artist starting with the letter shown.'.\n"
-            f"- Slide 2 (Round 1 Question): headline='STARTS WITH {l1}', hero_stat='{l1}', subtext='Name an artist whose stage name starts with {l1}.'\n"
-            f"- Slide 3 (Round 1 Answer): headline='ANSWER: {a1.upper()}', hero_stat='{a1.upper()}', subtext='One short verified fact about {a1}.'\n"
-            f"- Slide 4 (Round 2 Question): headline='STARTS WITH {l2}', hero_stat='{l2}', subtext='Name an artist whose stage name starts with {l2}.'\n"
-            f"- Slide 5 (Round 2 Answer): headline='ANSWER: {a2.upper()}', hero_stat='{a2.upper()}', subtext='One short verified fact about {a2}.'\n"
-            f"- Slide 6 (Bonus Round): headline='BONUS: LETTER {l3}', hero_stat='{l3}', subtext='Name an artist whose stage name starts with {l3}.'\n"
-            "- Every answer MUST be spelled 100% accurately."
+            + "\n".join(round_lines)
+            + "\n- Every answer MUST be spelled 100% accurately."
         )
     elif topic_id == "legendary_goalscorers":
-        picked_goalscorers = pick_fresh_items(LEGENDARY_GOALSCORERS, 5, history["goalscorers"])
+        picked_goalscorers = pick_fresh_items(LEGENDARY_GOALSCORERS, content_count, history["goalscorers"])
         scorer_lines = "\n".join([f"- Slide {i + 2}: {player}" for i, player in enumerate(picked_goalscorers)])
         special_instruction = (
             "LEGENDARY GOALSCORERS EDITION — LIST THEIR NAMES SLIDE BY SLIDE:\n"
             "- Slide 1 (TITLE SLIDE): headline='LEGENDARY GOALSCORERS' and a short subtitle.\n"
-            "- Slides 2 to 6: Feature THESE EXACT 5 LEGENDARY GOALSCORERS (one per slide, DO NOT swap them out):\n"
+            f"- Slides 2 to {last_content_slide}: Feature THESE EXACT {content_count} LEGENDARY GOALSCORERS (one per slide, DO NOT swap them out):\n"
             f"{scorer_lines}\n"
-            "- On each content slide (slides 2 to 6), `headline` MUST be the exact goalscorer's name, "
+            f"- On each content slide (slides 2 to {last_content_slide}), `headline` MUST be the exact goalscorer's name, "
             "`hero_stat` MUST be a verified career goal stat or trophy milestone, "
             "and `subtext` must be one short verified fact about their club/country legacy."
         )
     elif topic_id == "unbeaten_european_kings":
         special_instruction = (
-            "TOPIC: UNBEATEN EUROPEAN KINGS — Highlight 5 verified historic unbeaten domestic league seasons or runs "
+            f"TOPIC: UNBEATEN EUROPEAN KINGS — Highlight {content_count} verified historic unbeaten domestic league seasons or runs "
             "by European clubs across different countries and eras (do not focus only on one club or league). "
             "Slide 1 headline='UNBEATEN KINGS'."
         )
     elif topic_id == "ucl_unbeaten_runs":
         special_instruction = (
-            "TOPIC: CHAMPIONS LEAGUE UNBEATEN RUNS — Highlight 5 verified historic unbeaten streaks in the UEFA Champions League "
+            f"TOPIC: CHAMPIONS LEAGUE UNBEATEN RUNS — Highlight {content_count} verified historic unbeaten streaks in the UEFA Champions League "
             "across different clubs and eras (verify exact match counts and seasons from UEFA records). "
             "Slide 1 headline='UCL UNBEATEN RUNS'."
         )
     elif topic_id == "unbeaten_european_giants":
         special_instruction = (
-            "TOPIC: UNBEATEN EUROPEAN GIANTS — Highlight 5 verified unbeaten runs across all competitions or major European "
+            f"TOPIC: UNBEATEN EUROPEAN GIANTS — Highlight {content_count} verified unbeaten runs across all competitions or major European "
             "campaigns by giant European clubs from multiple leagues (Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga). "
             "Slide 1 headline='UNBEATEN GIANTS'."
         )
     elif topic_id == "perfect_european_runs":
         special_instruction = (
-            "TOPIC: PERFECT EUROPEAN RUNS — Highlight 5 verified perfect winning streaks or spotless group/qualifying campaigns "
+            f"TOPIC: PERFECT EUROPEAN RUNS — Highlight {content_count} verified perfect winning streaks or spotless group/qualifying campaigns "
             "in European club football across diverse leagues and eras. Slide 1 headline='PERFECT RUNS'."
         )
     elif topic_id == "ucl_perfection":
         special_instruction = (
-            "TOPIC: CHAMPIONS LEAGUE PERFECTION — Highlight 5 verified clubs or campaigns with 100% win records in a "
+            f"TOPIC: CHAMPIONS LEAGUE PERFECTION — Highlight {content_count} verified clubs or campaigns with 100% win records in a "
             "UEFA Champions League group stage or flawless knockout run (verify exact stats from UEFA). "
             "Slide 1 headline='UCL PERFECTION'."
         )
     else:
         special_instruction = (
-            "Pick one fresh, uplifting, authentic, and thoroughly researched football or music topic."
+            f"Pick one fresh, uplifting, authentic, and thoroughly researched football or music topic with {content_count} content items."
         )
 
     prompt = f"""
-You are a senior sports and music editor creating a 7-slide vertical TikTok video (1:01 total length).
+You are a senior sports and music editor creating a {SLIDE_COUNT}-slide vertical TikTok video (1:01 total length).
 Current date/time: {today_str}
 Category: {cfg["label"]}
 Selected Niche: {topic_label}
@@ -624,10 +631,10 @@ RESEARCH, REPUTABLE SOURCES & ACCURACY STANDARD:
 - DO NOT focus on a single artist, footballer, or club across topics — explore widely across leagues, countries, and genres.
 - Verify every proper name and spelling twice before outputting.
 
-SLIDE STRUCTURE (EXACTLY 7 SLIDES):
+SLIDE STRUCTURE (EXACTLY {SLIDE_COUNT} SLIDES):
 - Slide 1 (TITLE SLIDE): Punchy cover headline matching the niche and a short 1-sentence subtitle.
-- Slides 2 to 6 (CONTENT SLIDES): Follow the exact instructions above.
-- Slide 7 (CLOSING SLIDE): headline="FOLLOW FOR MORE", subtext="".
+- Slides 2 to {last_content_slide} (CONTENT SLIDES): Follow the exact instructions above.
+- Slide {SLIDE_COUNT} (CLOSING SLIDE): headline="FOLLOW FOR MORE", subtext="".
 
 STRICT CAPTION RULES:
 - `caption` MUST be 1 to 2 purely informative, factual sentences about the topic.
@@ -640,10 +647,10 @@ STRICT CONTENT, TONE & SAFETY RULES:
 - NO people's faces or realistic human figures in any image_prompt.
 - NO yellow, orange, or pink colors in any image_prompt.
 - NO logos or watermarks anywhere.
-- Exactly {SLIDE_COUNT} slides.
+- Exactly {SLIDE_COUNT} slides in the `slides` array.
 - For each slide, include:
   - headline: 2 to 5 bold words
-  - subtext: 7 to 12 words forming one clear, complete, accurate sentence (except slide 7: "" and artists_to_listen slides 2-6: "").
+  - subtext: 7 to 12 words forming one clear, complete, accurate sentence (except slide {SLIDE_COUNT}: "" and artists_to_listen slides 2-{last_content_slide}: "").
   - hero_stat: A short key number, letter, or highlight (e.g., "B", "49 GAMES", "767 GOALS", "2026").
   - bars: List of 3 to 5 short label/value/percent items (label max 24 chars, value max 12 chars, percent 30-100).
   - image_prompt: Unique premium luxury dark textured background matching the slide fact.
@@ -723,7 +730,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences, no extra 
     if len(plan.get("slides", [])) != SLIDE_COUNT:
         raise ValueError(f"Expected {SLIDE_COUNT} slides, got {len(plan.get('slides', []))}")
 
-    # Enforce strict slide 1 & slide 7 titles in code
+    # Enforce strict slide 1 & closing slide titles in code
     if is_this_or_that:
         plan["slides"][0]["headline"] = "THIS OR THAT"
     elif music_mode == "music_trivia":
@@ -1011,7 +1018,7 @@ def build_slide_image(
     draw = ImageDraw.Draw(img)
     fonts = load_fonts()
 
-    # --- DEDICATED SLIDE 7: CLOSING ("FOLLOW FOR MORE" ONLY, NO LOGOS/PILLS) ---
+    # --- DEDICATED CLOSING SLIDE ("FOLLOW FOR MORE" ONLY, NO LOGOS/PILLS) ---
     if layout == "closing_cta":
         btn_w, btn_h = 680, 128
         bx1, bx2 = (WIDTH - btn_w) // 2, (WIDTH + btn_w) // 2
@@ -1099,7 +1106,7 @@ def build_slide_image(
         img.convert("RGB").save(img_path, format="PNG")
         return img_path
 
-    # --- CONTENT SLIDES (2-6) ---
+    # --- CONTENT SLIDES (2 to SLIDE_COUNT-1) ---
     head_y = pill_y + 96
     head_font = fonts["hero_xl"] if layout == "editorial_spotlight_list" else fonts["head"]
     wrapped_head = "\n".join(textwrap.wrap(headline.upper(), width=12 if layout == "editorial_spotlight_list" else 14))
