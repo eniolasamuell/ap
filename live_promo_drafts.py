@@ -21,7 +21,8 @@ POST_MODE = os.environ.get("POST_MODE", "draft")
 OUT_DIR = Path("output_live_promo")
 OUT_DIR.mkdir(exist_ok=True)
 SOUNDS_DIR = Path("assets/sounds")
-BACKGROUNDS_DIR = Path("assets/desks")  # Optional: drop real 9:16 phone/studio photos here
+BACKGROUNDS_DIR = Path("assets/desks")       # Optional: drop real 9:16 phone/studio photos here
+REF_IMAGE_PATH = Path("assets/ref_phone.jpeg")  # Upload your reference photo here to lock composition
 HISTORY_FILE = Path("used_designs.json")
 
 WIDTH, HEIGHT = 1080, 1920
@@ -31,10 +32,10 @@ TOTAL_DURATION = 15.0  # Exact 15-second video
 # 4 segments: 3 overlaps of 0.25s = 0.75s -> raw sum = 15.75s -> final = 15.0s
 TRANSITION_DUR = 0.25
 SEG_DURATIONS = [
-    3.5,   # 0.0 - 3.5s   : Instant hook + LIVE badge
-    4.0,   # 3.25 - 7.25s : Simple setup card
-    4.25,  # 7.0 - 11.25s : Value / ease card
-    4.0,   # 11.0 - 15.0s : Clean arrow CTA pointing down-left
+    3.5,   # 0.0 - 3.5s   : Bright photo + LIVE badge + bold outlined hook
+    4.0,   # 3.25 - 7.25s : White rounded pill on lower screen
+    4.25,  # 7.0 - 11.25s : Second white rounded pill
+    4.0,   # 11.0 - 15.0s : Glowing curved arrow + "Tap here to start!"
 ]
 
 WAT = timezone(timedelta(hours=1))
@@ -64,102 +65,102 @@ PHONE_ANGLES = [
 ]
 
 LIGHTING_THEMES = [
-    ("amber_teal",     "#070D14", "#101B26", "#FFC400", "#FFE58F", "#FF2D55", "warm amber and cool teal rim lighting"),
-    ("purple_cyan",    "#0A0817", "#15122B", "#00EBFF", "#CFFAFE", "#B446FF", "deep violet and electric cyan neon glow"),
-    ("crimson_ice",    "#0D090B", "#1A1216", "#FFDC46", "#FEF3C7", "#FF324B", "subtle crimson backlight with crisp ice-white key light"),
-    ("emerald_gold",   "#071310", "#10241F", "#FFD75A", "#ECFDF5", "#00DC8C", "rich emerald ambient strips with warm gold bokeh"),
-    ("sunset_indigo",  "#0E0B1A", "#19132E", "#FFB43C", "#FEF08A", "#FF5F82", "warm sunset orange and deep indigo shadows"),
-    ("silver_cobalt",  "#0A0E17", "#141C2B", "#6ED2FF", "#E0F2FE", "#4678FF", "cool silver studio light with cobalt blue accent LEDs"),
-    ("platinum_glow",  "#0B0C0E", "#16181D", "#E5E7EB", "#FFFFFF", "#FF3B5C", "soft diffused platinum overhead studio light"),
-    ("teal_studio",    "#061318", "#0F242D", "#2DD4BF", "#F0FDFA", "#FF2D55", "clean teal indirect desk lamp glow"),
+    ("amber_teal",     "#070D14", "#FFC400", "#FFE58F", "#FF2D55", "warm amber and cool teal rim lighting"),
+    ("purple_cyan",    "#0A0817", "#00EBFF", "#CFFAFE", "#B446FF", "deep violet and electric cyan neon glow"),
+    ("crimson_ice",    "#0D090B", "#FFDC46", "#FEF3C7", "#FF324B", "subtle crimson backlight with crisp ice-white key light"),
+    ("emerald_gold",   "#071310", "#FFD75A", "#ECFDF5", "#00DC8C", "rich emerald ambient strips with warm gold bokeh"),
+    ("sunset_indigo",  "#0E0B1A", "#FFB43C", "#FEF08A", "#FF5F82", "warm sunset orange and deep indigo shadows"),
+    ("silver_cobalt",  "#0A0E17", "#6ED2FF", "#E0F2FE", "#4678FF", "cool silver studio light with cobalt blue accent LEDs"),
+    ("platinum_glow",  "#0B0C0E", "#E5E7EB", "#FFFFFF", "#FF3B5C", "soft diffused platinum overhead studio light"),
+    ("teal_studio",    "#061318", "#2DD4BF", "#F0FDFA", "#FF2D55", "clean teal indirect desk lamp glow"),
 ]
 
 LAYOUT_STYLES = [
-    {"name": "top_center_rounded", "badge_pos": "top_center", "hook_y": 390, "card_y": 650, "arrow_style": "solid_sleek"},
-    {"name": "top_left_sleek",     "badge_pos": "top_left",   "hook_y": 360, "card_y": 690, "arrow_style": "double_chevron"},
-    {"name": "top_center_high",    "badge_pos": "top_center", "hook_y": 330, "card_y": 620, "arrow_style": "outlined_bold"},
-    {"name": "top_left_low",       "badge_pos": "top_left",   "hook_y": 420, "card_y": 670, "arrow_style": "curved_minimal"},
+    {"name": "top_center_sleek",   "badge_pos": "top_center", "hook_y": 290, "arrow_style": "solid_sleek"},
+    {"name": "top_left_chevron",   "badge_pos": "top_left",   "hook_y": 270, "arrow_style": "double_chevron"},
+    {"name": "top_center_bold",    "badge_pos": "top_center", "hook_y": 310, "arrow_style": "outlined_bold"},
+    {"name": "top_left_curved",    "badge_pos": "top_left",   "hook_y": 280, "arrow_style": "curved_minimal"},
 ]
 
-# ---------- NEW BENEFIT-FOCUSED COPY VARIANTS (NO "Ready to go LIVE?", ZERO HASHTAGS) ----------
+# ---------- BENEFIT-FOCUSED COPY VARIANTS (NO "Ready to go LIVE?", ZERO HASHTAGS) ----------
 COPY_VARIANTS = [
     {
         "hook": "Go LIVE Easily",
-        "hook_sub": "No studio gear needed to start.",
-        "card1_title": "SIMPLE SETUP",
-        "card1_body": "Open your screen, prop your phone, and you are ready to stream.",
-        "card2_title": "THIS SIMPLE",
-        "card2_body": "Going LIVE starts with one tap and a clean, steady frame.",
+        "sub_prefix": "All it takes is your ",
+        "sub_highlight": "phone!",
+        "pill1": "Going LIVE is\nthis simple!",
+        "pill2": "One tap &\nyou're LIVE",
+        "cta": "Tap here\nto start!",
         "caption": "Going LIVE easily starts with a clean streaming desk and just your phone.",
         "keywords": ["go live", "mobile live", "streaming setup", "creator desk", "easy live"],
     },
     {
         "hook": "Stream in Seconds",
-        "hook_sub": "Just your phone and a clean spot.",
-        "card1_title": "FAST START",
-        "card1_body": "Set your phone down, check your light, and hit LIVE.",
-        "card2_title": "NO CLUTTER",
-        "card2_body": "Skip the complex gear and keep your session smooth.",
+        "sub_prefix": "No gear — just your ",
+        "sub_highlight": "phone!",
+        "pill1": "Set it down &\nstart streaming",
+        "pill2": "Clean, simple &\nready to go",
+        "cta": "Tap here\nto start!",
         "caption": "Stream in seconds with a clean phone setup and soft studio lighting.",
         "keywords": ["stream easily", "phone live", "creator setup", "go live", "live desk"],
     },
     {
         "hook": "Your Phone Is Enough",
-        "hook_sub": "Everything else is optional.",
-        "card1_title": "ONE DEVICE",
-        "card1_body": "Camera, mic, and screen all rest neatly on your desk.",
-        "card2_title": "PURE FOCUS",
-        "card2_body": "Less gear means a calmer, faster start every evening.",
+        "sub_prefix": "Open up and hit ",
+        "sub_highlight": "LIVE!",
+        "pill1": "No big camera\nneeded here",
+        "pill2": "Simple mobile\nstreaming",
+        "cta": "Start LIVE\nright here!",
         "caption": "Your phone is more than enough to run a clean, steady LIVE session.",
         "keywords": ["phone studio", "mobile creator", "go live", "simple streaming", "desk vibe"],
     },
     {
         "hook": "One Tap to Go LIVE",
-        "hook_sub": "Built for quick, clean sessions.",
-        "card1_title": "ZERO FRICTION",
-        "card1_body": "Wipe your lens, check your angle, and you are on air.",
-        "card2_title": "EFFORTLESS",
-        "card2_body": "Simple setups make it easy to show up consistently.",
+        "sub_prefix": "Built for creators on ",
+        "sub_highlight": "mobile!",
+        "pill1": "Just open &\ngo on air",
+        "pill2": "Zero clutter,\npure focus",
+        "cta": "Tap here\nto begin!",
         "caption": "A clean angle and soft light put your next LIVE just one tap away.",
         "keywords": ["one tap live", "go live", "clean setup", "streaming desk", "mobile live"],
     },
     {
         "hook": "Streaming Made Simple",
-        "hook_sub": "Start right where you are.",
-        "card1_title": "CLEAN FRAME",
-        "card1_body": "Soft background lighting gives any phone setup a crisp look.",
-        "card2_title": "ALL SET",
-        "card2_body": "No heavy rigs required—just keep it calm and steady.",
+        "sub_prefix": "Start right on your ",
+        "sub_highlight": "phone!",
+        "pill1": "Soft light &\nsteady frame",
+        "pill2": "Ready whenever\nyou are",
+        "cta": "Tap here\nto start!",
         "caption": "Streaming stays simple when you let soft lighting and your phone do the work.",
         "keywords": ["streaming made simple", "creator desk", "go live", "phone setup", "evening live"],
     },
     {
         "hook": "Start Your First LIVE",
-        "hook_sub": "Quiet desk, clear view, ready.",
-        "card1_title": "EASY ANGLE",
-        "card1_body": "Raise your phone slightly for a balanced, natural frame.",
-        "card2_title": "SMOOTH FLOW",
-        "card2_body": "Calm preparation makes every session feel natural.",
+        "sub_prefix": "All you need is a ",
+        "sub_highlight": "phone!",
+        "pill1": "Your desk.\nYour phone. LIVE.",
+        "pill2": "Going LIVE is\nthis easy",
+        "cta": "Try it\nright now!",
         "caption": "Starting your first LIVE feels easy with a neat desk and steady phone.",
         "keywords": ["first live", "start live", "mobile streaming", "minimal desk", "creator"],
     },
     {
         "hook": "Go LIVE Right Now",
-        "hook_sub": "No waiting for perfect gear.",
-        "card1_title": "READY ANYTIME",
-        "card1_body": "Turn any quiet corner into a clean streaming space.",
-        "card2_title": "CONSISTENT",
-        "card2_body": "Light, repeatable setups beat big productions every time.",
+        "sub_prefix": "Ready in seconds on ",
+        "sub_highlight": "mobile!",
+        "pill1": "No tripods,\nno heavy gear",
+        "pill2": "One tap &\nyou're streaming",
+        "cta": "Tap here\nto start!",
         "caption": "You do not need a full studio upgrade to go LIVE with confidence.",
         "keywords": ["go live now", "pocket studio", "phone live", "creator space", "simple live"],
     },
     {
         "hook": "Simple Mobile Streaming",
-        "hook_sub": "Charge up, frame it, begin.",
-        "card1_title": "WIRELESS EASE",
-        "card1_body": "No tangled cables or tripods crowding your workspace.",
-        "card2_title": "CRISP LOOK",
-        "card2_body": "Subtle backlighting gives a clean phone frame real depth.",
+        "sub_prefix": "Frame it and go ",
+        "sub_highlight": "LIVE!",
+        "pill1": "Clean frame,\nzero stress",
+        "pill2": "Built to start\nfast tonight",
+        "cta": "Tap here\nto start!",
         "caption": "Simple mobile streaming looks sharp when you keep the frame uncluttered.",
         "keywords": ["mobile streaming", "clean frame", "desk glow", "go live", "phone creator"],
     },
@@ -172,7 +173,6 @@ def hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
 
 
 def strip_engagement_sentences(text: str) -> str:
-    """Strictly removes any sentence containing engagement-bait words."""
     banned = re.compile(
         r"\b(follow|follows|following|like|likes|comment|comments|commenting|"
         r"share|shares|sharing|subscribe|repost|save|tag|drop your)\b",
@@ -184,7 +184,6 @@ def strip_engagement_sentences(text: str) -> str:
 
 
 def pick_unique_design() -> dict:
-    """Picks an unused combination of environment, phone angle, lighting, layout, and copy."""
     used = set()
     if HISTORY_FILE.exists():
         try:
@@ -200,13 +199,11 @@ def pick_unique_design() -> dict:
         for s in range(len(LAYOUT_STYLES))
         for c in range(len(COPY_VARIANTS))
     ]
-
     available = [combo for combo in all_combos if "-".join(map(str, combo)) not in used]
     if not available:
         used.clear()
         available = all_combos
 
-    # Seed with current timestamp + system randomness
     rng = random.Random(int(NOW_WAT.strftime("%Y%m%d%H%M%S")))
     e, p, l, s, c = rng.choice(available)
     combo_id = f"{e}-{p}-{l}-{s}-{c}"
@@ -215,7 +212,7 @@ def pick_unique_design() -> dict:
 
     env_key, env_desc = STUDIO_ENVIRONMENTS[e]
     phone_key, phone_desc = PHONE_ANGLES[p]
-    l_key, bg, card, accent, accent2, badge, l_desc = LIGHTING_THEMES[l]
+    l_key, bg, accent, accent2, badge, l_desc = LIGHTING_THEMES[l]
     layout = LAYOUT_STYLES[s]
     copy = COPY_VARIANTS[c]
 
@@ -223,7 +220,7 @@ def pick_unique_design() -> dict:
         f"Vertical 9:16 photorealistic photography, {phone_desc}, "
         f"set in a softly blurred {env_desc}, illuminated by {l_desc}. "
         f"Ultra sharp focus on the smartphone, shallow depth of field, high-end creator studio aesthetic. "
-        f"Bottom-left corner is clean and uncluttered. "
+        f"Leave the top third and bottom-left corner clean for text overlays. "
         f"NO hands, NO people, NO faces, NO text, NO letters, NO numbers, NO watermarks, NO logos."
     )
 
@@ -231,7 +228,6 @@ def pick_unique_design() -> dict:
         "combo_id": combo_id,
         "name": f"{env_key}__{phone_key}__{l_key}",
         "bg": bg,
-        "card": card,
         "accent": accent,
         "accent2": accent2,
         "badge": badge,
@@ -246,27 +242,15 @@ def load_fonts():
         bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
         reg = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
         return {
-            "hook": ImageFont.truetype(bold, 92),
-            "sub": ImageFont.truetype(reg, 42),
-            "badge": ImageFont.truetype(bold, 38),
-            "card_title": ImageFont.truetype(bold, 56),
-            "card_body": ImageFont.truetype(reg, 40),
+            "hook": ImageFont.truetype(bold, 88),
+            "sub": ImageFont.truetype(bold, 46),
+            "badge": ImageFont.truetype(bold, 36),
+            "pill": ImageFont.truetype(bold, 44),
+            "cta": ImageFont.truetype(bold, 44),
         }
     except OSError:
         f = ImageFont.load_default()
-        return {k: f for k in ("hook", "sub", "badge", "card_title", "card_body")}
-
-
-def apply_gradient_scrim(bg: Image.Image, base_rgb: tuple[int, int, int], max_alpha: int = 145) -> Image.Image:
-    scrim = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(scrim)
-    br, bg_c, bb = base_rgb
-    for y in range(HEIGHT):
-        t = y / HEIGHT
-        alpha = int(max_alpha * (0.30 + 0.55 * (1.0 - abs(t - 0.42) * 1.4)))
-        alpha = max(25, min(max_alpha, alpha))
-        draw.line([(0, y), (WIDTH, y)], fill=(br, bg_c, bb, alpha))
-    return Image.alpha_composite(bg, scrim)
+        return {k: f for k in ("hook", "sub", "badge", "pill", "cta")}
 
 
 def render_fallback_bg(base_rgb, accent_rgb) -> Image.Image:
@@ -301,14 +285,20 @@ def generate_background(design: dict, out_path: Path) -> Image.Image:
             print(f"Using local background photo: {chosen}")
             return Image.open(chosen).convert("RGBA").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
 
-    # 1. Primary: Gemini API (Nano Banana)
+    # 1. Primary: Gemini API (Nano Banana) locked to assets/ref_phone.jpeg if present
     try:
+        contents = [design["prompt"]]
+        if REF_IMAGE_PATH.exists():
+            ref_prompt = (
+                "Match the exact smartphone framing, size, and tilted center placement of this reference image, "
+                "but show ONLY the smartphone (NO hands, NO keyboard). " + design["prompt"]
+            )
+            contents = [ref_prompt, Image.open(REF_IMAGE_PATH)]
+
         resp = client.models.generate_content(
             model="gemini-nano-banana-3",
-            contents=design["prompt"],
-            config=types.GenerateContentConfig(
-                response_modalities=["IMAGE"],
-            ),
+            contents=contents,
+            config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
         )
         for part in resp.candidates[0].content.parts:
             if part.inline_data and part.inline_data.data:
@@ -319,7 +309,7 @@ def generate_background(design: dict, out_path: Path) -> Image.Image:
     except Exception as e:
         print(f"[WARNING] Gemini image generation failed ({type(e).__name__}: {e}). Trying Pollinations.ai...")
 
-    # 2. Automatic backup: Free Pollinations.ai (no API key required)
+    # 2. Automatic backup: Free Pollinations.ai
     try:
         encoded = quote(design["prompt"])
         url = f"https://image.pollinations.ai/prompt/{encoded}?width=576&height=1024&nologo=true&seed={random.randint(1, 999999)}"
@@ -337,51 +327,71 @@ def generate_background(design: dict, out_path: Path) -> Image.Image:
 
 
 def draw_live_badge(img: Image.Image, font: ImageFont.ImageFont, pos: str, badge_rgb: tuple[int, int, int]) -> Image.Image:
-    """Draws a crisp, glowing [ ● LIVE ] icon/badge."""
-    badge_w, badge_h = 200, 72
-    if pos == "top_left":
-        x, y = 70, 90
-    else:  # top_center
-        x, y = (WIDTH - badge_w) // 2, 190
+    badge_w, badge_h = 190, 68
+    x, y = (70, 90) if pos == "top_left" else ((WIDTH - badge_w) // 2, 165)
 
-    # Soft outer glow
     glow = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    gd.rounded_rectangle([x - 6, y - 6, x + badge_w + 6, y + badge_h + 6], radius=42, fill=badge_rgb + (120,))
+    gd.rounded_rectangle([x - 6, y - 6, x + badge_w + 6, y + badge_h + 6], radius=40, fill=badge_rgb + (130,))
     glow = glow.filter(ImageFilter.GaussianBlur(14))
     img.alpha_composite(glow)
 
-    # Crisp pill foreground
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
-    od.rounded_rectangle([x, y, x + badge_w, y + badge_h], radius=36, fill=badge_rgb + (255,))
-    # White live indicator dot
-    dot_r = 12
-    dot_cx, dot_cy = x + 38, y + badge_h // 2
-    od.ellipse([dot_cx - dot_r, dot_cy - dot_r, dot_cx + dot_r, dot_cy + dot_r], fill=(255, 255, 255, 255))
-    od.text((x + 68, y + badge_h // 2), "LIVE", font=font, fill=(255, 255, 255, 255), anchor="lm")
+    od.rounded_rectangle([x, y, x + badge_w, y + badge_h], radius=34, fill=badge_rgb + (255,))
+    dot_r = 11
+    od.ellipse([x + 36 - dot_r, y + badge_h // 2 - dot_r, x + 36 + dot_r, y + badge_h // 2 + dot_r], fill=(255, 255, 255, 255))
+    od.text((x + 64, y + badge_h // 2), "LIVE", font=font, fill=(255, 255, 255, 255), anchor="lm")
     img.alpha_composite(overlay)
     return img
 
 
-def draw_shadow_text(draw, xy, text, font, fill, anchor="ma", align="center", spacing=14):
-    x, y = xy
-    draw.multiline_text((x + 4, y + 6), text, fill=(0, 0, 0, 190), font=font, spacing=spacing, anchor=anchor, align=align)
-    draw.multiline_text((x, y), text, fill=fill, font=font, spacing=spacing, anchor=anchor, align=align)
+def draw_outlined_text(draw, xy, text, font, fill, stroke_fill=(0, 0, 0), stroke_width=7, anchor="ma", align="center", spacing=10):
+    draw.multiline_text(
+        xy, text, font=font, fill=fill,
+        stroke_width=stroke_width, stroke_fill=stroke_fill,
+        spacing=spacing, anchor=anchor, align=align,
+    )
+
+
+def draw_two_color_sub(draw, y, prefix, highlight, font, highlight_rgb):
+    """Centers 'prefix' (white) + 'highlight' (accent color) on one line with crisp dark outline."""
+    bbox_p = draw.textbbox((0, 0), prefix, font=font)
+    bbox_h = draw.textbbox((0, 0), highlight, font=font)
+    pw = bbox_p[2] - bbox_p[0]
+    hw = bbox_h[2] - bbox_h[0]
+    start_x = (WIDTH - (pw + hw)) // 2
+    draw.text((start_x, y), prefix, font=font, fill=(255, 255, 255), stroke_width=5, stroke_fill=(0, 0, 0), anchor="la")
+    draw.text((start_x + pw, y), highlight, font=font, fill=highlight_rgb, stroke_width=5, stroke_fill=(0, 0, 0), anchor="la")
 
 
 def draw_arrow_only(img: Image.Image, style: str, color: tuple[int, int, int, int]) -> Image.Image:
-    """Draws a crisp, anti-aliased, softly glowing downward-left arrow with NO words."""
     scale = 4
     w, h = 520 * scale, 520 * scale
-    offset_x, offset_y = 60, 1080
+    offset_x, offset_y = 60, 1180
 
     def render_shape(layer_color, extra_width=0):
         layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-
-        if style == "solid_sleek":
-            p0, p1, p2 = (340, 80), (260, 210), (135, 340)
+        if style == "double_chevron":
+            lw = (18 + extra_width) * scale
+            for i, dy in enumerate((0, 72)):
+                alpha_scale = 0.55 if i == 0 else 1.0
+                c = (layer_color[0], layer_color[1], layer_color[2], int(layer_color[3] * alpha_scale))
+                cx, cy = 225 * scale, (215 + dy) * scale
+                pts = [(cx - 64 * scale, cy - 38 * scale), (cx, cy + 28 * scale), (cx + 64 * scale, cy - 38 * scale)]
+                d.line(pts, fill=c, width=lw, joint="curve")
+                r = lw // 2
+                for px, py in pts:
+                    d.ellipse([px - r, py - r, px + r, py + r], fill=c)
+        elif style == "outlined_bold":
+            p0, p1 = (240, 80), (140, 320)
+            lw = (20 + extra_width) * scale
+            d.line([(p0[0] * scale, p0[1] * scale), (p1[0] * scale, p1[1] * scale)], fill=layer_color, width=lw)
+            ex, ey = p1[0] * scale, p1[1] * scale
+            d.polygon([(ex - 14 * scale, ey + 18 * scale), (ex + 58 * scale, ey + 4 * scale), (ex + 14 * scale, ey - 58 * scale)], fill=layer_color)
+        else:  # solid_sleek / curved_minimal
+            p0, p1, p2 = (110, 90), (175, 220), (210, 340)
             pts = [
                 (((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t ** 2 * p2[0]) * scale,
                  ((1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t ** 2 * p2[1]) * scale)
@@ -393,57 +403,15 @@ def draw_arrow_only(img: Image.Image, style: str, color: tuple[int, int, int, in
             d.ellipse([pts[0][0] - r, pts[0][1] - r, pts[0][0] + r, pts[0][1] + r], fill=layer_color)
             ex, ey = pts[-1]
             d.polygon([
-                (ex - 16 * scale, ey + 16 * scale),
-                (ex + 54 * scale, ey + 2 * scale),
-                (ex + 18 * scale, ey - 10 * scale),
-                (ex + 2 * scale, ey - 54 * scale),
+                (ex + 10 * scale, ey + 30 * scale),
+                (ex - 54 * scale, ey - 20 * scale),
+                (ex - 8 * scale, ey - 10 * scale),
+                (ex + 32 * scale, ey - 54 * scale),
             ], fill=layer_color)
-
-        elif style == "double_chevron":
-            lw = (18 + extra_width) * scale
-            for i, dy in enumerate((0, 72)):
-                alpha_scale = 0.55 if i == 0 else 1.0
-                c = (layer_color[0], layer_color[1], layer_color[2], int(layer_color[3] * alpha_scale))
-                cx, cy = 225 * scale, (215 + dy) * scale
-                pts = [(cx - 64 * scale, cy - 38 * scale), (cx, cy + 28 * scale), (cx + 64 * scale, cy - 38 * scale)]
-                d.line(pts, fill=c, width=lw, joint="curve")
-                r = lw // 2
-                for px, py in pts:
-                    d.ellipse([px - r, py - r, px + r, py + r], fill=c)
-
-        elif style == "outlined_bold":
-            p0, p1 = (325, 100), (140, 330)
-            lw = (20 + extra_width) * scale
-            d.line([(p0[0] * scale, p0[1] * scale), (p1[0] * scale, p1[1] * scale)], fill=layer_color, width=lw)
-            ex, ey = p1[0] * scale, p1[1] * scale
-            d.polygon([
-                (ex - 14 * scale, ey + 18 * scale),
-                (ex + 58 * scale, ey + 4 * scale),
-                (ex + 14 * scale, ey - 58 * scale),
-            ], fill=layer_color)
-
-        else:  # curved_minimal
-            p0, p1, p2 = (365, 90), (305, 240), (140, 335)
-            pts = [
-                (((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t ** 2 * p2[0]) * scale,
-                 ((1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t ** 2 * p2[1]) * scale)
-                for t in [i / 40.0 for i in range(41)]
-            ]
-            lw = (16 + extra_width) * scale
-            d.line(pts, fill=layer_color, width=lw, joint="curve")
-            ex, ey = pts[-1]
-            d.polygon([
-                (ex - 16 * scale, ey + 12 * scale),
-                (ex + 58 * scale, ey + 12 * scale),
-                (ex + 16 * scale, ey - 10 * scale),
-                (ex + 8 * scale, ey - 56 * scale),
-            ], fill=layer_color)
-
         return layer
 
-    glow = render_shape((color[0], color[1], color[2], 120), extra_width=10)
+    glow = render_shape((color[0], color[1], color[2], 130), extra_width=10)
     glow = glow.filter(ImageFilter.GaussianBlur(radius=18 * scale)).resize((520, 520), Image.Resampling.LANCZOS)
-
     core_color = (min(255, color[0] + 35), min(255, color[1] + 35), min(255, color[2] + 35), 255)
     core = render_shape(core_color, extra_width=0).resize((520, 520), Image.Resampling.LANCZOS)
 
@@ -453,48 +421,61 @@ def draw_arrow_only(img: Image.Image, style: str, color: tuple[int, int, int, in
 
 
 def build_segment_image(bg_img: Image.Image, design: dict, seg_idx: int) -> Path:
-    base_rgb = hex_to_rgb(design["bg"])
-    card_rgb = hex_to_rgb(design["card"])
+    img = bg_img.copy()
+    fonts = load_fonts()
     accent_rgb = hex_to_rgb(design["accent"])
-    accent2_rgb = hex_to_rgb(design["accent2"])
     badge_rgb = hex_to_rgb(design["badge"])
     layout = design["layout"]
     copy = design["copy"]
 
-    img = apply_gradient_scrim(bg_img.copy(), base_rgb, max_alpha=145)
-    fonts = load_fonts()
+    # Keep the studio photo bright — only a soft top fade behind the headline
+    top_fade = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    td = ImageDraw.Draw(top_fade)
+    for y in range(560):
+        alpha = int(115 * (1.0 - y / 560))
+        td.line([(0, y), (WIDTH, y)], fill=(0, 0, 0, alpha))
+    img = Image.alpha_composite(img, top_fade)
 
-    # Crisp [ ● LIVE ] icon/badge on every segment
+    # Crisp [ ● LIVE ] badge
     img = draw_live_badge(img, fonts["badge"], layout["badge_pos"], badge_rgb)
 
     draw = ImageDraw.Draw(img)
 
     # Subtle top progress bar
     progress_w = int(WIDTH * ((seg_idx + 1) / len(SEG_DURATIONS)))
-    draw.rectangle([0, 0, WIDTH, 10], fill=(255, 255, 255, 35))
-    draw.rectangle([0, 0, progress_w, 10], fill=accent_rgb + (255,))
+    draw.rectangle([0, 0, WIDTH, 10], fill=(255, 255, 255, 45))
+    draw.rectangle([0, 0, progress_w, 10], fill=badge_rgb + (255,))
 
-    if seg_idx == 0:
-        hook_wrapped = "\n".join(textwrap.wrap(copy["hook"], width=12))
-        hook_y = layout["hook_y"]
-        draw_shadow_text(draw, (WIDTH // 2, hook_y), hook_wrapped, fonts["hook"], (255, 255, 255))
-        hb = draw.multiline_textbbox((WIDTH // 2, hook_y), hook_wrapped, font=fonts["hook"], spacing=14, anchor="ma", align="center")
-        draw.rounded_rectangle([WIDTH // 2 - 100, hb[3] + 34, WIDTH // 2 + 100, hb[3] + 44], radius=5, fill=accent_rgb + (255,))
-        draw_shadow_text(draw, (WIDTH // 2, hb[3] + 88), copy["hook_sub"], fonts["sub"], accent2_rgb)
+    # Persistent bold outlined headline + highlighted subheadline (like the reference photo)
+    hook_y = layout["hook_y"]
+    hook_wrapped = "\n".join(textwrap.wrap(copy["hook"], width=14))
+    draw_outlined_text(draw, (WIDTH // 2, hook_y), hook_wrapped, fonts["hook"], (255, 255, 255), stroke_width=8)
+    hb = draw.multiline_textbbox((WIDTH // 2, hook_y), hook_wrapped, font=fonts["hook"], spacing=10, anchor="ma", align="center")
+    draw_two_color_sub(draw, hb[3] + 24, copy["sub_prefix"], copy["sub_highlight"], fonts["sub"], accent_rgb)
 
-    elif seg_idx in (1, 2):
-        title = copy["card1_title"] if seg_idx == 1 else copy["card2_title"]
-        body = copy["card1_body"] if seg_idx == 1 else copy["card2_body"]
-        cy = layout["card_y"]
-        card_box = [95, cy, WIDTH - 95, cy + 460]
-        draw.rounded_rectangle(card_box, radius=32, fill=card_rgb + (205,), outline=accent_rgb + (210,), width=3)
-        draw.rounded_rectangle([card_box[0] + 28, card_box[1] + 54, card_box[0] + 38, card_box[3] - 54], radius=5, fill=accent_rgb + (255,))
-        draw.text((WIDTH // 2 + 10, cy + 105), title, fill=accent_rgb, font=fonts["card_title"], anchor="mm")
-        body_wrapped = "\n".join(textwrap.wrap(body, width=25))
-        draw_shadow_text(draw, (WIDTH // 2 + 10, cy + 205), body_wrapped, fonts["card_body"], (255, 255, 255))
+    # Small white rounded pill on the lower phone area (never covers the whole phone)
+    if seg_idx in (1, 2):
+        pill_text = copy["pill1"] if seg_idx == 1 else copy["pill2"]
+        pill_box = [WIDTH // 2 - 225, 1060, WIDTH // 2 + 225, 1215]
+        # Subtle shadow behind pill
+        shadow = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+        ImageDraw.Draw(shadow).rounded_rectangle(
+            [pill_box[0], pill_box[1] + 8, pill_box[2], pill_box[3] + 8], radius=28, fill=(0, 0, 0, 90)
+        )
+        shadow = shadow.filter(ImageFilter.GaussianBlur(10))
+        img.alpha_composite(shadow)
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle(pill_box, radius=28, fill=(255, 255, 255, 245))
+        draw.multiline_text(
+            (WIDTH // 2, 1137), pill_text, font=fonts["pill"], fill=(15, 15, 15, 255),
+            anchor="mm", align="center", spacing=6,
+        )
 
-    else:
+    # Final segment: glowing curved arrow + "Tap here to start!" at bottom-left
+    if seg_idx == 3:
         img = draw_arrow_only(img, layout["arrow_style"], badge_rgb + (255,))
+        draw = ImageDraw.Draw(img)
+        draw_outlined_text(draw, (315, 1410), copy["cta"], fonts["cta"], (255, 255, 255), stroke_width=6, anchor="lm", align="left")
 
     out_path = OUT_DIR / f"seg_{seg_idx:02d}.png"
     img.convert("RGB").save(out_path, format="PNG")
@@ -509,17 +490,17 @@ def pick_audio_track() -> Path | None:
 
 
 def compile_15s_video(segments: list[Path], out_mp4: Path) -> Path:
-    xfade_styles = ["fade", "slideleft", "smoothleft"]
+    xfade_styles = ["fade", "fade", "fade"]
     inputs = []
     filter_parts = []
 
     for i, (seg_path, dur) in enumerate(zip(segments, SEG_DURATIONS)):
         frames = int(round(dur * FPS))
-        zoom_step = round(0.08 / max(1, frames), 6)
+        zoom_step = round(0.06 / max(1, frames), 6)
         inputs += ["-loop", "1", "-t", str(dur), "-i", str(seg_path.resolve())]
         filter_parts.append(
             f"[{i}:v]scale=1200:-1,"
-            f"zoompan=z='min(zoom+{zoom_step},1.08)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={WIDTH}x{HEIGHT}:fps={FPS},"
+            f"zoompan=z='min(zoom+{zoom_step},1.06)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={WIDTH}x{HEIGHT}:fps={FPS},"
             f"setsar=1,format=yuv420p[v{i}]"
         )
 
